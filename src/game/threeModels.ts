@@ -25,8 +25,13 @@ export interface AngusRig {
   legs: THREE.Group[]; // [FL, FR, BL, BR]
   haySprigs: THREE.Group;
   heatherBlooms: THREE.Group;
+  topiarySprigs: THREE.Group;
+  cloudSprigs: THREE.Group;
   collarGroup: THREE.Group;
   missusDisguise: THREE.Group;
+  nessieDisguise: THREE.Group;
+  royalDisguise: THREE.Group;
+  aviatorDisguise: THREE.Group;
   heldKeySlot: THREE.Group;
 }
 
@@ -340,6 +345,43 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   heatherBlooms.visible = false;
   bodyPivot.add(heatherBlooms);
 
+  // Level 4: Sculpted Boxwood Topiary Statue leaves on Angus's back
+  const topiarySprigs = new THREE.Group();
+  const topLeafGeo = new THREE.SphereGeometry(0.17, 9, 8);
+  const topPos: [number, number, number][] = [
+    [-0.36, 1.48, 0.22],
+    [0.02, 1.54, -0.2],
+    [0.34, 1.58, 0.22],
+    [0.72, 1.62, 0.0],
+    [-0.12, 1.58, 0.02],
+    [-0.54, 1.38, -0.16],
+  ];
+  for (const [tx, ty, tz] of topPos) {
+    const tl = new THREE.Mesh(topLeafGeo, mats.topiaryGreen);
+    tl.position.set(tx, ty, tz);
+    topiarySprigs.add(tl);
+  }
+  topiarySprigs.visible = false;
+  bodyPivot.add(topiarySprigs);
+
+  // Level 5: Fluffy Cumulus Wool-Cloud puffs on Angus's back
+  const cloudSprigs = new THREE.Group();
+  const clPuffGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  const clPos: [number, number, number][] = [
+    [-0.32, 1.5, 0.22],
+    [0.06, 1.58, -0.18],
+    [0.38, 1.6, 0.18],
+    [0.7, 1.62, -0.05],
+    [-0.54, 1.38, -0.1],
+  ];
+  for (const [cx, cy, cz] of clPos) {
+    const cp = new THREE.Mesh(clPuffGeo, mats.cloudFluff);
+    cp.position.set(cx, cy, cz);
+    cloudSprigs.add(cp);
+  }
+  cloudSprigs.visible = false;
+  bodyPivot.add(cloudSprigs);
+
   // 6. Hilarious "Mrs. McWool" Disguise (Tailored Floral Shawl + Scalloped Lace Hem + Pearl Necklace + Frilly Bonnet!)
   const missusDisguise = new THREE.Group();
 
@@ -477,6 +519,184 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   // Link bonnet visibility cleanly via userData so toggling missusDisguise shows both!
   missusDisguise.userData.bonnet = bonnetGroup;
 
+  // Helper to build a smoothly tailored spine cape matching Angus's broad Highland coat!
+  const buildTailoredCapeGeo = (len: number, flareExtra = 0.09): THREE.BufferGeometry => {
+    const geo = new THREE.CylinderGeometry(1, 1, len, 24, 10, true, -0.2, Math.PI + 0.4);
+    geo.rotateZ(Math.PI / 2);
+    const posAttr = geo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const uy = posAttr.getY(i);
+      const uz = posAttr.getZ(i);
+      const t = THREE.MathUtils.clamp((vx + len * 0.5) / len, 0, 1);
+      const belly = Math.sin(t * Math.PI);
+      const cy = 0.86 + t * 0.1;
+      const ry = 0.61 + belly * 0.035;
+      const hf = uy < 0.25 ? (0.25 - uy) * flareExtra : 0;
+      const rz = 0.69 + belly * 0.175 + hf;
+      posAttr.setXYZ(i, vx, cy + uy * ry, uz * rz);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  // 7. Level 3 "Nessie-mouflage" Disguise (Emerald Knit Cape + Dorsal Fins + Googly Nessie Crest!)
+  const nessieDisguise = new THREE.Group();
+  const nessieCape = new THREE.Mesh(buildTailoredCapeGeo(1.22, 0.09), mats.nessieGreen);
+  nessieDisguise.add(nessieCape);
+
+  // Cute serrated emerald felt dorsal fins running along Angus's spine
+  const finGeo = new THREE.ConeGeometry(0.14, 0.36, 7);
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Mesh(finGeo, i % 2 === 0 ? mats.nessieGreen : mats.goldBrass);
+    fin.position.set(-0.42 + i * 0.3, 1.63 + i * 0.02, 0);
+    fin.rotation.z = -0.18;
+    nessieDisguise.add(fin);
+  }
+  // Cozy knitted emerald sea-monster scarf around neck crease
+  const nessieScarfGeo = new THREE.TorusGeometry(0.45, 0.082, 10, 22);
+  nessieScarfGeo.rotateY(Math.PI * 0.5);
+  const nessieScarf = new THREE.Mesh(nessieScarfGeo, mats.nessieGreen);
+  nessieScarf.position.set(0.62, 0.98, 0);
+  nessieScarf.rotation.z = 0.36;
+  nessieDisguise.add(nessieScarf);
+  nessieDisguise.visible = false;
+  bodyPivot.add(nessieDisguise);
+
+  // Googly-Eyed Plush Nessie Headband Crest perched between horns on headPivot!
+  const nessieHeadProp = new THREE.Group();
+  nessieHeadProp.position.set(0.05, 0.5, 0);
+  const nessieCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.39, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    mats.nessieGreen
+  );
+  nessieCap.scale.set(1.06, 0.85, 0.94);
+  nessieHeadProp.add(nessieCap);
+  const crestFin = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 7), mats.goldBrass);
+  crestFin.position.set(-0.08, 0.42, 0);
+  crestFin.rotation.z = 0.25;
+  nessieHeadProp.add(crestFin);
+  for (const side of [-1, 1]) {
+    const gWhite = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), mats.chefWhite);
+    gWhite.position.set(0.24, 0.26, side * 0.16);
+    const gPupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mats.buttonEye);
+    gPupil.position.set(0.34, 0.26, side * 0.17);
+    nessieHeadProp.add(gWhite, gPupil);
+  }
+  nessieHeadProp.visible = false;
+  headPivot.add(nessieHeadProp);
+  nessieDisguise.userData.headProp = nessieHeadProp;
+
+  // 8. Level 4 "Her Royal Cow-ness" Disguise (Crimson Velvet Cape + Ermine Trim + Brass Crown!)
+  const royalDisguise = new THREE.Group();
+  const royalCape = new THREE.Mesh(buildTailoredCapeGeo(1.24, 0.11), mats.royalVelvet);
+  royalDisguise.add(royalCape);
+
+  // Plush cream ermine trim along both side hems & shoulder collar
+  const ermineGeo = new THREE.SphereGeometry(0.08, 8, 6);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
+      const vx = -0.62 + t * 1.24;
+      const belly = Math.sin(t * Math.PI);
+      const cy = 0.86 + t * 0.1;
+      const ry = 0.61 + belly * 0.035;
+      const rz = 0.69 + belly * 0.175 + 0.05;
+      const puff = new THREE.Mesh(ermineGeo, mats.chefWhite);
+      puff.position.set(vx, cy - 0.12 * ry, side * 0.98 * rz);
+      royalDisguise.add(puff);
+    }
+  }
+  // Golden royal cloak chain across chest
+  const chainGeo = new THREE.TorusGeometry(0.45, 0.055, 8, 20);
+  chainGeo.rotateY(Math.PI * 0.5);
+  const chain = new THREE.Mesh(chainGeo, mats.goldBrass);
+  chain.position.set(0.62, 0.98, 0);
+  chain.rotation.z = 0.36;
+  royalDisguise.add(chain);
+  const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10), mats.goldBrass);
+  medal.rotation.z = Math.PI * 0.5;
+  medal.position.set(0.96, 0.64, 0);
+  royalDisguise.add(medal);
+  royalDisguise.visible = false;
+  bodyPivot.add(royalDisguise);
+
+  // Jaunty Tilted Gleaming Brass Crown perched snugly between Angus's horns!
+  const royalHeadProp = new THREE.Group();
+  royalHeadProp.position.set(0.06, 0.52, 0);
+  royalHeadProp.rotation.set(0.12, 0, -0.14);
+  const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.27, 0.24, 12), mats.goldBrass);
+  crownBand.position.y = 0.12;
+  const crownCap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), mats.royalVelvet);
+  crownCap.position.y = 0.22;
+  crownCap.scale.set(1, 0.65, 1);
+  royalHeadProp.add(crownBand, crownCap);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 6), mats.goldBrass);
+    spike.position.set(Math.cos(a) * 0.27, 0.3, Math.sin(a) * 0.27);
+    royalHeadProp.add(spike);
+  }
+  royalHeadProp.visible = false;
+  headPivot.add(royalHeadProp);
+  royalDisguise.userData.headProp = royalHeadProp;
+
+  // 9. Level 5 "Cow Over the Moon" Aviator Disguise (Biplane Wings + Silk Scarf + Aviator Helmet!)
+  const aviatorDisguise = new THREE.Group();
+  // Leather harness strap snugly hugging barrel torso
+  const harnessGeo = new THREE.TorusGeometry(0.68, 0.055, 8, 22);
+  harnessGeo.rotateY(Math.PI * 0.5);
+  const harness = new THREE.Mesh(harnessGeo, mats.leatherBrown);
+  harness.position.set(0.08, 0.9, 0);
+  harness.scale.set(1, 0.94, 1.08);
+  aviatorDisguise.add(harness);
+
+  // Cute tiny striped wooden-and-cream biplane wings mounted cleanly above shoulder line!
+  const upperWing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 2.35), mats.creamWool);
+  upperWing.position.set(0.06, 1.66, 0);
+  const lowerWing = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 2.15), mats.fairStripe);
+  lowerWing.position.set(0.06, 1.38, 0);
+  aviatorDisguise.add(upperWing, lowerWing);
+  for (const sz of [-0.85, 0.85]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.32, 6), mats.goldBrass);
+    strut.position.set(0.06, 1.52, sz);
+    aviatorDisguise.add(strut);
+  }
+  // Flowing cream aviator scarf around neck crease with trailing streamer
+  const avScarfGeo = new THREE.TorusGeometry(0.45, 0.075, 10, 22);
+  avScarfGeo.rotateY(Math.PI * 0.5);
+  const avScarf = new THREE.Mesh(avScarfGeo, mats.chefWhite);
+  avScarf.position.set(0.62, 0.98, 0);
+  avScarf.rotation.z = 0.36;
+  const streamer = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.22), mats.chefWhite);
+  streamer.position.set(-0.22, 1.52, 0.32);
+  streamer.rotation.set(0.15, 0.28, 0.14);
+  aviatorDisguise.add(avScarf, streamer);
+  aviatorDisguise.visible = false;
+  bodyPivot.add(aviatorDisguise);
+
+  // Leather Aviator Helmet + Shiny Brass Flight Goggles on headPivot!
+  const aviatorHeadProp = new THREE.Group();
+  aviatorHeadProp.position.set(0.05, 0.49, 0);
+  const avHelmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.41, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    mats.leatherBrown
+  );
+  avHelmet.scale.set(1.06, 0.86, 0.95);
+  aviatorHeadProp.add(avHelmet);
+  for (const side of [-1, 1]) {
+    const gRim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.032, 8, 14), mats.goldBrass);
+    gRim.rotation.y = Math.PI * 0.5;
+    gRim.position.set(0.36, 0.12, side * 0.15);
+    const gLens = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.035, 12), mats.porcelainBlue);
+    gLens.rotation.z = Math.PI * 0.5;
+    gLens.position.set(0.36, 0.12, side * 0.15);
+    aviatorHeadProp.add(gRim, gLens);
+  }
+  aviatorHeadProp.visible = false;
+  headPivot.add(aviatorHeadProp);
+  aviatorDisguise.userData.headProp = aviatorHeadProp;
+
   // Slot right in Angus's snout for proudly carrying the Brass Gate Key
   const heldKeySlot = new THREE.Group();
   heldKeySlot.position.set(0.68, -0.22, 0);
@@ -496,8 +716,13 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     legs,
     haySprigs,
     heatherBlooms,
+    topiarySprigs,
+    cloudSprigs,
     collarGroup,
     missusDisguise,
+    nessieDisguise,
+    royalDisguise,
+    aviatorDisguise,
     heldKeySlot,
   };
 }
@@ -1567,12 +1792,120 @@ export interface VillagerRig {
   rightLeg: THREE.Group;
 }
 
-/** Composite 3D needle-felted Scottish Villagers for Level 2: The Highland Village Fair */
+/** Composite 3D needle-felted Scottish Villagers, Royal Corgis, Guards & Clockwork Sheep */
 export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole): VillagerRig {
   const root = new THREE.Group();
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
+  // Special Quadruped Critters: Royal Felt Corgi (Level 4) & Clockwork Felt Sheep (Level 5)!
+  if (role === 'corgi' || role === 'clocksheep') {
+    const isCorgi = role === 'corgi';
+    const bodyMat = isCorgi ? mats.gingerWool : mats.cloudFluff;
+    const faceMat = isCorgi ? mats.creamWool : mats.hoofDark;
+
+    const torsoGeo = new THREE.CapsuleGeometry(isCorgi ? 0.24 : 0.34, isCorgi ? 0.44 : 0.38, 10, 14);
+    torsoGeo.rotateZ(Math.PI / 2);
+    const torso = new THREE.Mesh(torsoGeo, bodyMat);
+    torso.position.set(0, isCorgi ? 0.38 : 0.52, 0);
+    bodyPivot.add(torso);
+
+    if (isCorgi) {
+      // Fluffy white corgi chest & stubby wagging tail
+      const chest = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mats.chefWhite);
+      chest.position.set(0.24, 0.34, 0);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mats.chefWhite);
+      tail.position.set(-0.4, 0.48, 0);
+      bodyPivot.add(chest, tail);
+    } else {
+      // Fluffy extra wool puffs + gleaming spinning brass wind-up key on sheep's back!
+      const puffGeo = new THREE.SphereGeometry(0.18, 8, 6);
+      for (const [px, py, pz] of [
+        [-0.22, 0.66, 0.2],
+        [0.12, 0.7, -0.18],
+        [0.0, 0.78, 0.0],
+        [-0.18, 0.54, -0.24],
+      ]) {
+        const pf = new THREE.Mesh(puffGeo, mats.cloudFluff);
+        pf.position.set(px, py, pz);
+        bodyPivot.add(pf);
+      }
+      const keyPivot = new THREE.Group();
+      keyPivot.position.set(-0.04, 0.92, 0);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 8), mats.goldBrass);
+      stem.position.y = 0.12;
+      const loopL = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.032, 6, 12), mats.goldBrass);
+      loopL.position.set(0, 0.32, 0.11);
+      const loopR = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.032, 6, 12), mats.goldBrass);
+      loopR.position.set(0, 0.32, -0.11);
+      keyPivot.add(stem, loopL, loopR);
+      bodyPivot.add(keyPivot);
+      root.userData.windupKey = keyPivot;
+    }
+
+    const legH = isCorgi ? 0.24 : 0.32;
+    const legGeo = new THREE.CylinderGeometry(0.068, 0.058, legH, 8);
+    const makeQuadLeg = (lx: number, lz: number): THREE.Group => {
+      const p = new THREE.Group();
+      p.position.set(lx, legH, lz);
+      const mesh = new THREE.Mesh(legGeo, isCorgi ? mats.chefWhite : mats.hoofDark);
+      mesh.position.y = -legH * 0.5;
+      p.add(mesh);
+      return p;
+    };
+    const leftArm = makeQuadLeg(0.22, 0.15);
+    const rightArm = makeQuadLeg(0.22, -0.15);
+    const leftLeg = makeQuadLeg(-0.24, 0.15);
+    const rightLeg = makeQuadLeg(-0.24, -0.15);
+    bodyPivot.add(leftArm, rightArm, leftLeg, rightLeg);
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(isCorgi ? 0.38 : 0.42, isCorgi ? 0.56 : 0.64, 0);
+    bodyPivot.add(headPivot);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(isCorgi ? 0.22 : 0.21, 12, 10), isCorgi ? mats.gingerWool : faceMat);
+    headPivot.add(head);
+
+    if (isCorgi) {
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mats.chefWhite);
+      snout.position.set(0.2, -0.05, 0);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mats.buttonEye);
+      nose.position.set(0.3, -0.02, 0);
+      headPivot.add(snout, nose);
+      // Iconic big pointy corgi ears!
+      const earGeo = new THREE.ConeGeometry(0.085, 0.24, 6);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(earGeo, mats.gingerWool);
+        ear.position.set(-0.02, 0.24, side * 0.13);
+        ear.rotation.x = side * 0.22;
+        headPivot.add(ear);
+      }
+    } else {
+      const topWool = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mats.cloudFluff);
+      topWool.position.set(-0.02, 0.16, 0);
+      headPivot.add(topWool);
+      const earGeo = new THREE.SphereGeometry(0.09, 8, 6);
+      earGeo.scale(0.6, 0.4, 1.5);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(earGeo, mats.hoofDark);
+        ear.position.set(-0.04, 0.04, side * 0.22);
+        headPivot.add(ear);
+      }
+    }
+
+    const eyeGeo = new THREE.SphereGeometry(0.038, 8, 6);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, isCorgi ? mats.buttonEye : mats.goldBrass);
+      eye.position.set(0.17, 0.05, side * 0.1);
+      headPivot.add(eye);
+    }
+
+    root.userData.isQuadruped = true;
+    enableShadows(root, true, true);
+    return { root, bodyPivot, headPivot, leftArm, rightArm, leftLeg, rightLeg };
+  }
+
+  // Humanoid Scottish Townsfolk, Tourists & Royal Bearskin Guards
   const coatMat =
     role === 'piper'
       ? mats.greenTartan
@@ -1582,7 +1915,11 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
           ? mats.hayWool
           : role === 'fairgoer'
             ? mats.heatherWool
-            : mats.redTartan;
+            : role === 'tourist'
+              ? mats.blueRibbon
+              : role === 'guard'
+                ? mats.royalVelvet
+                : mats.redTartan;
 
   const trimMat =
     role === 'piper'
@@ -1593,7 +1930,11 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
           ? mats.tweed
           : role === 'fairgoer'
             ? mats.creamWool
-            : mats.blueRibbon;
+            : role === 'tourist'
+              ? mats.hayWool
+              : role === 'guard'
+                ? mats.goldBrass
+                : mats.blueRibbon;
 
   // 1. Articulated Legs + Boots
   const legGeo = new THREE.CylinderGeometry(0.11, 0.095, 0.42, 8);
@@ -1629,7 +1970,7 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
   coat.scale.set(0.92, 1.0, 1.06);
   bodyPivot.add(coat);
 
-  // Role-specific torso detail (apron, sash, scarf)
+  // Role-specific torso detail
   if (role === 'baker') {
     const apron = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.54, 0.48), mats.chefWhite);
     apron.position.set(0.29, 0.86, 0);
@@ -1639,6 +1980,25 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     sash.position.set(0.06, 1.12, 0);
     sash.rotation.x = 0.48;
     bodyPivot.add(sash);
+  } else if (role === 'tourist') {
+    // Dangling retro felt tourist camera!
+    const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.26), mats.hoofDark);
+    camBody.position.set(0.32, 1.06, 0);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.1, 10), mats.goldBrass);
+    lens.rotation.z = Math.PI * 0.5;
+    lens.position.set(0.42, 1.06, 0);
+    bodyPivot.add(camBody, lens);
+  } else if (role === 'guard') {
+    // Crisp white cross-belt + brass buttons on royal guard tunic!
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 16), mats.chefWhite);
+    belt.rotation.x = Math.PI * 0.5;
+    belt.position.y = 0.92;
+    bodyPivot.add(belt);
+    for (const by of [1.08, 1.24]) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), mats.goldBrass);
+      btn.position.set(0.32, by, 0);
+      bodyPivot.add(btn);
+    }
   }
 
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.075, 8, 14), trimMat);
@@ -1663,7 +2023,6 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
   const rightArm = makeArm(-0.36);
   bodyPivot.add(leftArm, rightArm);
 
-  // Pip carries miniature felt bagpipes!
   if (role === 'piper') {
     const bag = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mats.redTartan);
     bag.scale.set(1.2, 0.85, 0.85);
@@ -1678,7 +2037,7 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     }
   }
 
-  // 4. Head + Glossy Button Eyes + Rosy Cheeks + Distinct Scottish Hats!
+  // 4. Head + Glossy Button Eyes + Distinct Scottish Hats!
   const headPivot = new THREE.Group();
   headPivot.position.set(0.02, 1.68, 0);
   bodyPivot.add(headPivot);
@@ -1698,7 +2057,6 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
   }
 
   if (role === 'elder') {
-    // Fluffy white beard + Tam-o'-shanter beret!
     const beard = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mats.mustacheGrey);
     beard.scale.set(0.85, 1.15, 1.1);
     beard.position.set(0.18, -0.17, 0);
@@ -1710,14 +2068,12 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     pom.position.set(-0.02, 0.35, 0);
     headPivot.add(tam, pom);
   } else if (role === 'piper') {
-    // Scottish Glengarry cap with gold badge & red pom-pom
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.24), mats.trouserWool);
     cap.position.set(0, 0.26, 0);
     const pom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), mats.redTartan);
     pom.position.set(0, 0.38, 0);
     headPivot.add(cap, pom);
   } else if (role === 'baker') {
-    // Cozy cream headscarf & hair bun
     const bun = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), mats.gingerWoolDark);
     bun.position.set(-0.24, 0.08, 0);
     const scarf = new THREE.Mesh(
@@ -1727,7 +2083,6 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     scarf.position.y = 0.04;
     headPivot.add(bun, scarf);
   } else if (role === 'fairgoer') {
-    // Wide-brim sun/fair bonnet with daisy
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.06, 16), mats.creamWool);
     brim.position.y = 0.2;
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.18, 12), mats.heatherBloom);
@@ -1735,8 +2090,22 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     const flower = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mats.goldBrass);
     flower.position.set(0.22, 0.27, 0.16);
     headPivot.add(brim, crown, flower);
+  } else if (role === 'tourist') {
+    // Cozy tweed bucket hat!
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.08, 14), mats.tweed);
+    brim.position.y = 0.22;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.2, 12), mats.tweed);
+    top.position.y = 0.34;
+    headPivot.add(brim, top);
+  } else if (role === 'guard') {
+    // Iconic Tall Fuzzy Black Bearskin Royal Guard Hat + brass chinstrap!
+    const bearskin = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.52, 10, 14), mats.hoofDark);
+    bearskin.position.set(0, 0.5, 0);
+    const chinstrap = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 6, 14), mats.goldBrass);
+    chinstrap.rotation.y = Math.PI * 0.5;
+    chinstrap.position.set(0.05, 0.02, 0);
+    headPivot.add(bearskin, chinstrap);
   } else {
-    // Wee Rory's oversized cheerful red tartan cap!
     const tam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.26, 0.14, 14), mats.redTartan);
     tam.position.set(-0.02, 0.24, 0);
     tam.rotation.z = -0.14;

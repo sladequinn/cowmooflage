@@ -3,9 +3,11 @@ export interface Vec2 {
   y: number;
 }
 
-export type LevelId = 1 | 2;
+export type LevelId = 1 | 2 | 3 | 4 | 5;
 
-export type HideSpotKind = 'hay' | 'heather';
+export type HideSpotKind = 'hay' | 'heather' | 'rope' | 'topiary' | 'cloud';
+
+export type AngusDisguise = 'none' | 'missus' | 'nessie' | 'royal' | 'aviator';
 
 export interface HideSpot {
   id: string;
@@ -22,7 +24,7 @@ export interface FeltTree {
   x: number;
   y: number;
   scale: number;
-  kind: 'pine' | 'birch';
+  kind: 'pine' | 'birch' | 'hedge' | 'cloudPillar';
   phase: number;
   shiver: number;
 }
@@ -105,6 +107,26 @@ export interface BandstandState {
   crashedOnce: boolean;
 }
 
+  /** Shared interactive centerpiece state for Levels 2, 3, 4, and 5 */
+export interface LevelGadgetState {
+  // Interactive landmark (L3 Caber Log, L4 Brass Dinner Gong, L5 Giant Brass Foghorn)
+  x: number;
+  y: number;
+  wobble: number;
+  activated: boolean;
+  // Costume pickup station (L3 Souvenir Stall, L4 Royal Hamper, L5 Aviator Chest)
+  costumeX: number;
+  costumeY: number;
+  costumeTaken: boolean;
+  // Finale performance zone / Target pad (L2 Judge Carpet, L3 Loch Pier Tip, L4 Velvet Throne, L5 Sky Launch Ramp)
+  finaleX: number;
+  finaleY: number;
+  finalePerformed: boolean;
+  // Level 5 comedic airship deck tilt impulse
+  deckTilt: number;
+  deckTiltVel: number;
+}
+
 export interface GardenPatch {
   x: number;
   y: number;
@@ -112,7 +134,7 @@ export interface GardenPatch {
   h: number;
 }
 
-export type VeggieKind = 'turnip' | 'cabbage' | 'pumpkin';
+export type VeggieKind = 'turnip' | 'cabbage' | 'pumpkin' | 'thermos' | 'teapot' | 'sandbag';
 
 export interface VeggieProp {
   id: string;
@@ -163,6 +185,7 @@ export interface CowState {
   hideSpotId: string | null;
   shooPushTimer: number;
   disguisedAsMissus: boolean;
+  disguise: AngusDisguise;
   hasGateKey: boolean;
 }
 
@@ -205,7 +228,16 @@ export interface FarmerState {
   calloutTimer: number;
 }
 
-export type VillagerRole = 'piper' | 'baker' | 'elder' | 'fairgoer' | 'kid';
+export type VillagerRole =
+  | 'piper'
+  | 'baker'
+  | 'elder'
+  | 'fairgoer'
+  | 'kid'
+  | 'tourist'
+  | 'guard'
+  | 'corgi'
+  | 'clocksheep';
 
 export interface VillagerState {
   id: string;
@@ -229,6 +261,15 @@ export interface VillagerState {
   calloutText: string | null;
   calloutTimer: number;
   scale: number;
+  // Unique level-mechanic states per villager
+  ruffled?: boolean;        // Level 2: Fairgoer ruffled by Moo
+  fooledByNessie?: boolean; // Level 3: Tourist photobombed by Nessie Angus
+  followingCow?: boolean;   // Level 4: Royal Corgi following Angus to Throne Carpet
+  onRedCarpet?: boolean;    // Level 4: Royal Corgi settled on Velvet Throne Carpet
+  woundUp?: boolean;        // Level 5: Clockwork Sheep turbo-wound!
+  patrolTargetX?: number;   // Level 4: Royal Guard patrol endpoint X
+  patrolTargetY?: number;   // Level 4: Royal Guard patrol endpoint Y
+  patrolReturning?: boolean;
 }
 
 export interface TinState {
@@ -256,6 +297,8 @@ export interface CapState {
   vrot: number;
   wornByFarmer: boolean;
   knockedOnce: boolean;
+  inPond?: boolean;
+  bobPhase?: number;
 }
 
 export type ParticleKind =
@@ -289,7 +332,7 @@ export interface TodoProgress {
   level: LevelId;
   // Shared
   cowmouflage: boolean;
-  // Level 1 (Cottage Yard)
+  // Level 1 (Cottage Yard — Classic Stealth Tutorial)
   knockCap: boolean;
   pullSweater: boolean;
   turnipsInPond: number;
@@ -298,11 +341,33 @@ export interface TodoProgress {
   wearDisguise: boolean;
   getGateKey: boolean;
   unlockGate: boolean;
-  // Level 2 (Highland Village Fair)
+  // Level 2 (Highland Village Fair — Festival Sabotage)
   crashBandstand: boolean;
-  knockJudgeHat: boolean;
-  pumpkinsInFountain: number;
+  fairgoersRuffled: number;
+  pumpkinOnTable: boolean;
+  judgeHatInFountain: boolean;
   dunkBerryPie: boolean;
+  // Level 3 (Loch Woolness Pier — Highland Games & Nessie Photobombing)
+  toppleCaber: boolean;
+  ambushCaptain: boolean;
+  touristsFooled: number;
+  dunkHaggisTrophy: boolean;
+  wearNessie: boolean;
+  nessieHoax: boolean;
+  // Level 4 (Castle McFluff — Topiary Statue Stealth & Corgi Herding)
+  ringGong: boolean;
+  corgisOnCarpet: number;
+  fooledGuardAsStatue: boolean;
+  knockLadyWig: boolean;
+  wearRoyal: boolean;
+  royalMoo: boolean;
+  // Level 5 (The Grand Tartan Airship — Tilt Physics & Clockwork Sheep)
+  blastFoghorn: boolean;
+  clockSheepWound: number;
+  sandbagsDropped: number;
+  launchMegaShortbread: boolean;
+  wearAviator: boolean;
+  skyFinale: boolean;
 }
 
 export interface InputState {
@@ -327,6 +392,7 @@ export interface WorldState {
   gate: GateState;
   key: KeyState;
   bandstand: BandstandState;
+  gadget: LevelGadgetState;
   garden: GardenPatch;
   pond: Pond;
   hideSpots: HideSpot[];

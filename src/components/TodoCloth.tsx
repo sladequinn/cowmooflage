@@ -13,69 +13,153 @@ interface TodoRow {
   highlight?: boolean;
 }
 
+const LEVEL_TITLES: Record<TodoProgress['level'], string> = {
+  1: 'Yard To-Do',
+  2: 'Fair To-Do',
+  3: 'Loch To-Do',
+  4: 'Castle To-Do',
+  5: 'Airship To-Do',
+};
+
+const FINALE_TITLES: Record<TodoProgress['level'], string> = {
+  1: 'Gate Key Finale',
+  2: '',
+  3: 'Nessie Hoax Finale',
+  4: 'Royal Decree Finale',
+  5: 'Cow Over the Moon',
+};
+
 export function TodoCloth({ todos }: TodoClothProps) {
   const [collapsed, setCollapsed] = useState(false);
 
-  const isLevel2 = todos.level === 2;
-
-  const coreRows: TodoRow[] = isLevel2
-    ? [
-        {
-          id: 'bandstand',
-          label: 'Crash the Village Bandstand',
-          done: todos.crashBandstand,
-        },
-        {
-          id: 'judgeHat',
-          label: 'Knock off the Judge’s tall hat',
-          done: todos.knockJudgeHat,
-        },
-        {
-          id: 'pumpkins',
-          label: `Kick 3 pumpkins in fountain (${Math.min(3, todos.pumpkinsInFountain)}/3)`,
-          done: todos.pumpkinsInFountain >= 3,
-        },
-        {
-          id: 'cowmo2',
-          label: 'Hide in hay or heather',
-          done: todos.cowmouflage,
-        },
-        {
-          id: 'berryPie',
-          label: 'Startle Judge & dunk Berry Pie',
-          done: todos.dunkBerryPie,
-        },
-      ]
-    : [
-        {
-          id: 'cowmouflage',
-          label: 'Hide in hay or heather',
-          done: todos.cowmouflage,
-        },
-        {
-          id: 'knockCap',
-          label: 'Knock off the farmer’s cap',
-          done: todos.knockCap,
-        },
-        {
-          id: 'pullSweater',
-          label: 'Pull sweater off clothesline',
-          done: todos.pullSweater,
-        },
-        {
-          id: 'turnips',
-          label: `Kick 3 turnips into pond (${Math.min(3, todos.turnipsInPond)}/3)`,
-          done: todos.turnipsInPond >= 3,
-        },
-        {
-          id: 'shortbread',
-          label: 'Startle farmer & dunk shortbread',
-          done: todos.dunkShortbread,
-        },
-      ];
+  const coreRows: TodoRow[] =
+    todos.level === 1
+      ? [
+          {
+            id: 'cowmouflage',
+            label: 'Hide in hay or heather',
+            done: todos.cowmouflage,
+          },
+          {
+            id: 'knockCap',
+            label: 'Knock off the farmer’s cap',
+            done: todos.knockCap,
+          },
+          {
+            id: 'pullSweater',
+            label: 'Pull sweater off clothesline',
+            done: todos.pullSweater,
+          },
+          {
+            id: 'turnips',
+            label: `Kick 3 turnips into pond (${Math.min(3, todos.turnipsInPond)}/3)`,
+            done: todos.turnipsInPond >= 3,
+          },
+          {
+            id: 'shortbread',
+            label: 'Startle farmer & dunk shortbread',
+            done: todos.dunkShortbread,
+          },
+        ]
+      : todos.level === 2
+        ? [
+            {
+              id: 'bandstand',
+              label: 'Crash the North Bandstand',
+              done: todos.crashBandstand,
+            },
+            {
+              id: 'ruffle',
+              label: `Ruffle 4 fairgoers with a Moo (${Math.min(4, todos.fairgoersRuffled)}/4)`,
+              done: todos.fairgoersRuffled >= 4,
+            },
+            {
+              id: 'pumpkinCarpet',
+              label: 'Roll a pumpkin to Judge’s Carpet',
+              done: todos.pumpkinOnTable,
+            },
+            {
+              id: 'judgeHatFountain',
+              label: 'Dunk Judge’s tall hat in fountain',
+              done: todos.judgeHatInFountain,
+            },
+            {
+              id: 'berryPie',
+              label: 'Startle Judge & dunk Berry Pie',
+              done: todos.dunkBerryPie,
+            },
+          ]
+        : todos.level === 3
+          ? [
+              {
+                id: 'caber',
+                label: 'Win the NW Caber Toss',
+                done: todos.toppleCaber,
+              },
+              {
+                id: 'ambushCaptain',
+                label: 'Ambush Captain from rope/heather',
+                done: todos.ambushCaptain,
+              },
+              {
+                id: 'photobomb',
+                label: `Photobomb 3 tourists as Nessie (${Math.min(3, todos.touristsFooled)}/3)`,
+                done: todos.touristsFooled >= 3,
+              },
+              {
+                id: 'haggisTrophy',
+                label: 'Punt Haggis Trophy off the Pier',
+                done: todos.dunkHaggisTrophy,
+              },
+            ]
+          : todos.level === 4
+            ? [
+                {
+                  id: 'gong',
+                  label: 'Ring the East Brass Dinner Gong',
+                  done: todos.ringGong,
+                },
+                {
+                  id: 'corgiCarpet',
+                  label: `Herd 3 Corgis to Red Carpet (${Math.min(3, todos.corgisOnCarpet)}/3)`,
+                  done: todos.corgisOnCarpet >= 3,
+                },
+                {
+                  id: 'topiaryStatue',
+                  label: 'Pose as Topiary Statue for a Guard',
+                  done: todos.fooledGuardAsStatue,
+                },
+                {
+                  id: 'ladyWig',
+                  label: 'Knock off Lady’s beehive wig',
+                  done: todos.knockLadyWig,
+                },
+              ]
+            : [
+                {
+                  id: 'foghorn',
+                  label: 'Blast the North Airship Foghorn',
+                  done: todos.blastFoghorn,
+                },
+                {
+                  id: 'clocksheep',
+                  label: `Overwind 3 Clockwork Sheep (${Math.min(3, todos.clockSheepWound)}/3)`,
+                  done: todos.clockSheepWound >= 3,
+                },
+                {
+                  id: 'sandbags',
+                  label: `Drop 3 sandbags in Center Hatch (${Math.min(3, todos.sandbagsDropped)}/3)`,
+                  done: todos.sandbagsDropped >= 3,
+                },
+                {
+                  id: 'megaShortbread',
+                  label: 'Drop Mega Shortbread in Hatch',
+                  done: todos.launchMegaShortbread,
+                },
+              ];
 
   const finaleRows: TodoRow[] =
-    !isLevel2 && todos.finaleUnlocked
+    todos.level === 1 && todos.finaleUnlocked
       ? [
           {
             id: 'disguise',
@@ -96,7 +180,52 @@ export function TodoCloth({ todos }: TodoClothProps) {
             highlight: todos.getGateKey && !todos.unlockGate,
           },
         ]
-      : [];
+      : todos.level === 3 && (todos.finaleUnlocked || todos.wearNessie)
+        ? [
+            {
+              id: 'wearNessie',
+              label: 'Wear Nessie suit from North Kiosk',
+              done: todos.wearNessie,
+              highlight: !todos.wearNessie,
+            },
+            {
+              id: 'nessieHoax',
+              label: 'Roar-Moo at the tip of the Pier!',
+              done: todos.nessieHoax,
+              highlight: todos.wearNessie && !todos.nessieHoax,
+            },
+          ]
+        : todos.level === 4 && (todos.finaleUnlocked || todos.wearRoyal)
+          ? [
+              {
+                id: 'wearRoyal',
+                label: 'Don Royal Crown at NE Hamper',
+                done: todos.wearRoyal,
+                highlight: !todos.wearRoyal,
+              },
+              {
+                id: 'royalMoo',
+                label: 'Moo at the Velvet Throne!',
+                done: todos.royalMoo,
+                highlight: todos.wearRoyal && !todos.royalMoo,
+              },
+            ]
+          : todos.level === 5 && (todos.finaleUnlocked || todos.wearAviator)
+            ? [
+                {
+                  id: 'wearAviator',
+                  label: 'Gear up at SW Aviator Trunk',
+                  done: todos.wearAviator,
+                  highlight: !todos.wearAviator,
+                },
+                {
+                  id: 'skyFinale',
+                  label: 'Moo on East Bow Launch Ramp!',
+                  done: todos.skyFinale,
+                  highlight: todos.wearAviator && !todos.skyFinale,
+                },
+              ]
+            : [];
 
   const allRows = [...coreRows, ...finaleRows];
   const doneCount = allRows.filter((r) => r.done).length;
@@ -121,7 +250,7 @@ export function TodoCloth({ todos }: TodoClothProps) {
       >
         <div className="flex items-baseline gap-2 min-w-0">
           <span className="font-storybook font-bold text-sm sm:text-base tracking-tight text-[#432d1c] whitespace-nowrap">
-            {isLevel2 ? 'Fair To-Do' : 'Yard To-Do'}
+            {LEVEL_TITLES[todos.level]}
           </span>
           <span className="text-xs font-semibold text-[#7b5d42] tabular-nums whitespace-nowrap">
             {doneCount}/{allRows.length}
@@ -176,7 +305,7 @@ export function TodoCloth({ todos }: TodoClothProps) {
           {finaleRows.length > 0 && (
             <div className="mt-2.5 pt-2 border-t border-dashed border-[#b67a2c]/45">
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9d591c] mb-1.5">
-                Gate Key Finale
+                {FINALE_TITLES[todos.level]}
               </p>
               <ul className="space-y-1.5">
                 {finaleRows.map((item) => (

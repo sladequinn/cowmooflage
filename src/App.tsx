@@ -10,13 +10,75 @@ import { createThreeDiorama } from './game/threeScene';
 import type { ThreeDioramaController } from './game/threeScene';
 import type { InputState, LevelId, TodoProgress, WorldState } from './game/types';
 
-const LEVEL2_UNLOCK_KEY = 'cowmouflage_lv2_unlocked';
+const LEGACY_LEVEL2_UNLOCK_KEY = 'cowmouflage_lv2_unlocked';
+const MAX_LEVEL_UNLOCK_KEY = 'cowmouflage_max_level';
 
-function readLevel2Unlocked(): boolean {
+const ALL_LEVELS: LevelId[] = [1, 2, 3, 4, 5];
+
+const LEVEL_META: Record<
+  LevelId,
+  {
+    short: string;
+    menu: string;
+    banner: string;
+    victoryTitle: string;
+    victorySubtitle: string;
+    lockHint: string;
+  }
+> = {
+  1: {
+    short: 'Lv 1 · Yard',
+    menu: '1 · Cottage Yard',
+    banner: 'Level 1 · The Scottish Cottage Yard',
+    victoryTitle: 'Cottage Yard Escaped!',
+    victorySubtitle: 'Off to the Highland Village Fair',
+    lockHint: '',
+  },
+  2: {
+    short: 'Lv 2 · Fair',
+    menu: '2 · Village Fair',
+    banner: 'Level 2 · The Highland Village Fair!',
+    victoryTitle: 'Village Fair Thoroughly Ruffled!',
+    victorySubtitle: 'Loch Woolness Pier is now unlocked',
+    lockHint: 'Unlock the East Gate in Level 1 first',
+  },
+  3: {
+    short: 'Lv 3 · Loch',
+    menu: '3 · Loch Woolness',
+    banner: 'Level 3 · Loch Woolness Pier!',
+    victoryTitle: 'Loch Woolness Hoax Complete!',
+    victorySubtitle: 'Castle McFluff is now unlocked',
+    lockHint: 'Complete Level 2 to unlock',
+  },
+  4: {
+    short: 'Lv 4 · Castle',
+    menu: '4 · Castle McFluff',
+    banner: 'Level 4 · Castle McFluff Tea Party!',
+    victoryTitle: 'Long Live Her Royal Cow-ness!',
+    victorySubtitle: 'The Grand Tartan Airship is now unlocked',
+    lockHint: 'Complete Level 3 to unlock',
+  },
+  5: {
+    short: 'Lv 5 · Airship',
+    menu: '5 · Tartan Airship',
+    banner: 'Level 5 · The Grand Tartan Airship!',
+    victoryTitle: 'The Cow Jumped Over the Moon!',
+    victorySubtitle: 'Grand Highland Legend · All 5 Levels Cleared',
+    lockHint: 'Complete Level 4 to unlock',
+  },
+};
+
+function readMaxUnlockedLevel(): LevelId {
   try {
-    return window.localStorage.getItem(LEVEL2_UNLOCK_KEY) === '1';
+    const raw = window.localStorage.getItem(MAX_LEVEL_UNLOCK_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : 1;
+    let maxLvl = Number.isFinite(parsed) ? Math.min(5, Math.max(1, parsed)) : 1;
+    if (window.localStorage.getItem(LEGACY_LEVEL2_UNLOCK_KEY) === '1' && maxLvl < 2) {
+      maxLvl = 2;
+    }
+    return maxLvl as LevelId;
   } catch {
-    return false;
+    return 1;
   }
 }
 
@@ -37,7 +99,7 @@ export default function App() {
 
   const [started, setStarted] = useState(false);
   const [level, setLevel] = useState<LevelId>(1);
-  const [level2Unlocked, setLevel2Unlocked] = useState<boolean>(readLevel2Unlocked);
+  const [maxUnlockedLevel, setMaxUnlockedLevel] = useState<LevelId>(readMaxUnlockedLevel);
   const [muted, setMuted] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [cowmouflaged, setCowmouflaged] = useState(false);
@@ -73,9 +135,20 @@ export default function App() {
     };
   }, []);
 
-  // Keep Scottish folk soundtrack synced to Main Menu / Level 1 / Level 2
+  // Keep Scottish folk soundtrack synced to Main Menu / Levels 1-5
   useEffect(() => {
-    soundEngine.setMusicTrack(!started ? 'menu' : level === 1 ? 'level1' : 'level2');
+    if (!started) {
+      soundEngine.setMusicTrack('menu');
+      return;
+    }
+    const trackMap = {
+      1: 'level1',
+      2: 'level2',
+      3: 'level3',
+      4: 'level4',
+      5: 'level5',
+    } as const;
+    soundEngine.setMusicTrack(trackMap[level]);
   }, [started, level]);
 
   const showTempBanner = useCallback((msg: string) => {
@@ -90,6 +163,21 @@ export default function App() {
     window.setTimeout(() => {
       setCaughtNotice((curr) => (curr && curr.count === count ? null : curr));
     }, 2900);
+  }, []);
+
+  const unlockUpTo = useCallback((target: LevelId) => {
+    setMaxUnlockedLevel((prev) => {
+      const next = (Math.max(prev, target) as LevelId);
+      try {
+        window.localStorage.setItem(MAX_LEVEL_UNLOCK_KEY, String(next));
+        if (next >= 2) {
+          window.localStorage.setItem(LEGACY_LEVEL2_UNLOCK_KEY, '1');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   }, []);
 
   const switchLevel = useCallback(
@@ -111,30 +199,21 @@ export default function App() {
       setCaughtNotice(null);
       setTodos(createInitialTodos(nextLevel));
       if (autoStart) {
-        showTempBanner(
-          nextLevel === 2
-            ? 'Level 2 · The Highland Village Fair!'
-            : 'Level 1 · The Scottish Cottage Yard'
-        );
+        showTempBanner(LEVEL_META[nextLevel].banner);
       }
     },
     [showTempBanner]
   );
 
   const unlockAndEnterLevel2 = useCallback(() => {
-    setLevel2Unlocked(true);
-    try {
-      window.localStorage.setItem(LEVEL2_UNLOCK_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
+    unlockUpTo(2);
     switchLevel(2, true, true);
-  }, [switchLevel]);
+  }, [unlockUpTo, switchLevel]);
 
   const handleMenuSelectLevel = useCallback(
     (nextLevel: LevelId) => {
       soundEngine.unlock();
-      if (nextLevel === 2 && !level2Unlocked) return;
+      if (nextLevel > maxUnlockedLevel) return;
       if (worldRef.current.level === nextLevel) return;
       const preview = createInitialWorld(false, nextLevel);
       worldRef.current = preview;
@@ -143,12 +222,13 @@ export default function App() {
       setLevel(nextLevel);
       setTodos(createInitialTodos(nextLevel));
     },
-    [level2Unlocked]
+    [maxUnlockedLevel]
   );
 
   const handlePlayFromMenu = useCallback(() => {
     soundEngine.unlock();
-    const targetLevel: LevelId = worldRef.current.level === 2 && level2Unlocked ? 2 : 1;
+    const targetLevel: LevelId =
+      worldRef.current.level <= maxUnlockedLevel ? worldRef.current.level : 1;
     const fresh = createInitialWorld(true, targetLevel);
     worldRef.current = fresh;
     dioramaRef.current?.rebuildForWorld(fresh);
@@ -160,12 +240,8 @@ export default function App() {
     setCaughtNotice(null);
     setTodos(createInitialTodos(targetLevel));
     soundEngine.playMoo(false);
-    showTempBanner(
-      targetLevel === 2
-        ? 'Level 2 · The Highland Village Fair!'
-        : 'Level 1 · The Scottish Cottage Yard'
-    );
-  }, [showTempBanner, level2Unlocked]);
+    showTempBanner(LEVEL_META[targetLevel].banner);
+  }, [showTempBanner, maxUnlockedLevel]);
 
   const handleReturnToMenu = useCallback(() => {
     soundEngine.unlock();
@@ -198,11 +274,11 @@ export default function App() {
     switchLevel(worldRef.current.level, false, true);
   }, [switchLevel]);
 
-  const handleToggleLevel = useCallback(() => {
-    if (!level2Unlocked) return;
-    const next: LevelId = worldRef.current.level === 1 ? 2 : 1;
+  const handleCycleUnlockedLevel = useCallback(() => {
+    if (maxUnlockedLevel <= 1) return;
+    const next = (((worldRef.current.level % maxUnlockedLevel) + 1) as LevelId);
     switchLevel(next, false, true);
-  }, [switchLevel, level2Unlocked]);
+  }, [switchLevel, maxUnlockedLevel]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundEngine.toggleMute();
@@ -320,7 +396,12 @@ export default function App() {
 
       stepWorld(worldRef.current, inputRef.current, dt, {
         onTodosChange: (next) => setTodos(next),
-        onVictory: (secs) => setVictorySeconds(secs),
+        onVictory: (secs, completedLevel) => {
+          setVictorySeconds(secs);
+          if (completedLevel < 5) {
+            unlockUpTo((completedLevel + 1) as LevelId);
+          }
+        },
         onEnterLevel2: () => unlockAndEnterLevel2(),
         onCaught: (reason, count) => showCaughtNotice(reason, count),
       });
@@ -349,7 +430,11 @@ export default function App() {
       diorama.dispose();
       dioramaRef.current = null;
     };
-  }, [unlockAndEnterLevel2, showCaughtNotice]);
+  }, [unlockAndEnterLevel2, unlockUpTo, showCaughtNotice]);
+
+  const nextLevelId = level < 5 ? ((level + 1) as LevelId) : null;
+  const currentMeta = LEVEL_META[level];
+  const nextLockedLevel = maxUnlockedLevel < 5 ? ((maxUnlockedLevel + 1) as LevelId) : null;
 
   return (
     <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#e7d8bc]">
@@ -384,13 +469,14 @@ export default function App() {
               <span className="hidden md:inline">Menu</span>
             </button>
 
-            {level2Unlocked && (
+            {maxUnlockedLevel > 1 && (
               <button
                 type="button"
-                onClick={handleToggleLevel}
+                onClick={handleCycleUnlockedLevel}
+                title="Switch unlocked level"
                 className="felt-card felt-stitch-border min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
               >
-                {level === 1 ? 'Lv 1 · Yard' : 'Lv 2 · Fair'}
+                {currentMeta.short}
               </button>
             )}
 
@@ -462,29 +548,50 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-blocking Level 2 Victory Ribbon */}
+      {/* Non-blocking Level Victory Ribbon (Levels 2, 3, 4, and Grand Finale Level 5) */}
       {started && victorySeconds !== null && (
         <div
           role="status"
           aria-live="polite"
           className="pointer-events-none fixed inset-x-0 top-[max(5.2rem,env(safe-area-inset-top))] sm:top-5 z-[35] flex justify-center px-4"
         >
-          <div className="pointer-events-auto felt-card felt-stitch-border rounded-2xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-center gap-3 max-w-md text-center shadow-xl">
+          <div className="pointer-events-auto felt-card felt-stitch-border rounded-2xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-center gap-3 max-w-lg text-center shadow-xl">
             <div className="text-left">
               <p className="font-storybook font-bold text-base sm:text-lg text-[#432a18] leading-tight">
-                Village Fair Thoroughly Ruffled!
+                {currentMeta.victoryTitle}
               </p>
               <p className="text-xs font-medium text-[#6e523a] tabular-nums">
-                Completed in {victorySeconds.toFixed(1)}s · Champion Highland Coo
+                Completed in {victorySeconds.toFixed(1)}s · {currentMeta.victorySubtitle}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => switchLevel(1, false, true)}
-              className="felt-button-amber min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#fff8eb] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
-            >
-              Play Again
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {nextLevelId ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => switchLevel(nextLevelId, true, true)}
+                    className="felt-button-amber min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#fff8eb] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
+                  >
+                    Next: {LEVEL_META[nextLevelId].short} →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchLevel(level, false, true)}
+                    className="felt-card felt-stitch-border min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
+                  >
+                    Replay
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => switchLevel(1, false, true)}
+                  className="felt-button-amber min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#fff8eb] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
+                >
+                  Play Again
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -492,57 +599,53 @@ export default function App() {
       {/* Simple Storybook Main Menu — COWMOOFLAGE */}
       {!started && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#231810]/45 p-4">
-          <div className="felt-card felt-stitch-border relative w-full max-w-[388px] rounded-2xl p-6 sm:p-7 text-center shadow-2xl">
+          <div className="felt-card felt-stitch-border relative w-full max-w-[408px] rounded-2xl p-5 sm:p-7 text-center shadow-2xl">
             {/* Tiny stitched tartan ribbon accent */}
             <div
               aria-hidden="true"
-              className="mx-auto mb-3.5 h-2.5 w-16 rounded-full bg-[#b6342c] border border-[#f4ebd8]/70"
+              className="mx-auto mb-3 h-2.5 w-16 rounded-full bg-[#b6342c] border border-[#f4ebd8]/70"
             />
 
             <h1 className="font-storybook font-bold text-3xl sm:text-[38px] text-[#3b2515] tracking-tight leading-none">
               COWMOOFLAGE
             </h1>
-            <p className="mt-2 text-sm font-medium text-[#634832]">
-              Hide in the felt, startle the farmer, ruffle the Highlands.
+            <p className="mt-1.5 text-sm font-medium text-[#634832]">
+              Hide in the felt, startle the locals, ruffle the Highlands.
             </p>
 
-            {/* Simple Level Selector (Level 2 stays locked until Level 1's East Gate is opened!) */}
-            <div className="mt-5 grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#e3d4b8]/75 border border-[#8c6b47]/25">
-              <button
-                type="button"
-                onClick={() => handleMenuSelectLevel(1)}
-                className={`min-h-[44px] rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
-                  level === 1
-                    ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
-                    : 'text-[#6c5138] hover:text-[#3b2515]'
-                }`}
-              >
-                Lv 1 · Cottage Yard
-              </button>
-              <button
-                type="button"
-                disabled={!level2Unlocked}
-                onClick={() => handleMenuSelectLevel(2)}
-                title={
-                  level2Unlocked
-                    ? 'Play Level 2: The Highland Village Fair'
-                    : 'Unlock the East Meadow Gate in Level 1 first'
-                }
-                className={`min-h-[44px] rounded-lg px-3 py-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
-                  !level2Unlocked
-                    ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
-                    : level === 2
-                      ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
-                      : 'text-[#6c5138] hover:text-[#3b2515]'
-                }`}
-              >
-                {!level2Unlocked && <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                <span>Lv 2 · Village Fair</span>
-              </button>
+            {/* 5-Level Sequential Selector (Levels unlock in order 1 -> 2 -> 3 -> 4 -> 5) */}
+            <div className="mt-4 grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-[#e3d4b8]/75 border border-[#8c6b47]/25">
+              {ALL_LEVELS.map((lvl) => {
+                const unlocked = lvl <= maxUnlockedLevel;
+                const active = level === lvl;
+                const meta = LEVEL_META[lvl];
+                const isAirshipFinale = lvl === 5;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => handleMenuSelectLevel(lvl)}
+                    title={unlocked ? meta.banner : meta.lockHint}
+                    className={`min-h-[44px] rounded-lg px-2.5 py-2 text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
+                      isAirshipFinale ? 'col-span-2' : ''
+                    } ${
+                      !unlocked
+                        ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
+                        : active
+                          ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
+                          : 'text-[#6c5138] hover:text-[#3b2515]'
+                    }`}
+                  >
+                    {!unlocked && <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+                    <span>{meta.menu}</span>
+                  </button>
+                );
+              })}
             </div>
-            {!level2Unlocked && (
+            {nextLockedLevel && (
               <p className="mt-1.5 text-[11px] font-medium text-[#7b5d42]">
-                Unlock the East Gate in Level 1 to open the Village Fair
+                {LEVEL_META[nextLockedLevel].lockHint} to open {LEVEL_META[nextLockedLevel].menu}
               </p>
             )}
 
@@ -552,7 +655,7 @@ export default function App() {
               onClick={handlePlayFromMenu}
               className="mt-4 w-full min-h-[50px] felt-button-amber rounded-xl px-6 py-3 font-storybook font-bold text-lg text-[#fff8eb] tracking-wide whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
             >
-              Play
+              Play {currentMeta.short}
             </button>
 
             {/* Clean Audio Row + Controls Summary */}
@@ -619,7 +722,7 @@ export default function App() {
             <span aria-hidden="true" className="mx-2 opacity-65">
               ·
             </span>
-            Stand still in hay/heather · Cowmouflage
+            Stand still in cover · Cowmouflage
           </p>
         </div>
       )}

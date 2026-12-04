@@ -797,6 +797,214 @@ class SoundEngine {
     osc.stop(now + 0.21);
   }
 
+  /** Heavy timber caber-log topple crash in Level 3 Highland Games */
+  public playCaberCrash(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.34);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.45, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+
+    // Secondary wooden plank clatter
+    for (const off of [0.06, 0.14, 0.22]) {
+      const cl = ctx.createOscillator();
+      cl.type = 'square';
+      cl.frequency.setValueAtTime(280 + Math.random() * 140, now + off);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'bandpass';
+      lp.frequency.setValueAtTime(620, now + off);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.001, now + off);
+      cg.gain.linearRampToValueAtTime(0.16, now + off + 0.01);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + off + 0.09);
+      cl.connect(lp);
+      lp.connect(cg);
+      cg.connect(ctx.destination);
+      cl.start(now + off);
+      cl.stop(now + off + 0.1);
+    }
+  }
+
+  /** Shimmering brass royal dinner gong in Level 4 Castle McFluff */
+  public playGong(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    this.music.duck(1.1);
+    const now = ctx.currentTime;
+    const partials = [
+      { f: 168, g: 0.32, d: 1.65 },
+      { f: 254, g: 0.22, d: 1.4 },
+      { f: 392, g: 0.15, d: 1.15 },
+      { f: 536, g: 0.09, d: 0.85 },
+    ];
+    for (const p of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.f, now);
+      osc.frequency.exponentialRampToValueAtTime(p.f * 0.985, now + p.d);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(p.g, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + p.d);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + p.d + 0.04);
+    }
+  }
+
+  /** Epic two-tone bassy Scottish Airship Brass Foghorn in Level 5 */
+  public playFoghorn(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    this.music.duck(1.3);
+    const now = ctx.currentTime;
+    for (const f of [92, 138, 184]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.94, now);
+      osc.frequency.linearRampToValueAtTime(f, now + 0.14);
+      osc.frequency.setValueAtTime(f, now + 0.72);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.88, now + 1.15);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, now);
+      lp.Q.setValueAtTime(2.4, now);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.09);
+      g.gain.setValueAtTime(0.16, now + 0.72);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.2);
+    }
+  }
+
+  /** Wooden airship ballast tilt creak when a sandbag drops overboard in Level 5 */
+  public playDeckCreak(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(98, now + 0.35);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now);
+    bp.Q.setValueAtTime(4.5, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.22, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(bp);
+    bp.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  /** Cheerful tiny felt royal corgi yip in Level 4 */
+  public playCorgiBark(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const off of [0, 0.13]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now + off);
+      osc.frequency.exponentialRampToValueAtTime(840, now + off + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(460, now + off + 0.095);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(0.15, now + off + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.1);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.11);
+    }
+  }
+
+  /** Vintage tourist camera shutter click + flash pop for Level 3 Nessie photobombs */
+  public playCameraSnap(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Mechanical double shutter click
+    for (const off of [0, 0.055]) {
+      if (this.noiseBuffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(2200, now + off);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.22, now + off);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.04);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(ctx.destination);
+        src.start(now + off, 0.1, 0.045);
+      }
+    }
+    // High warm flash capacitor ping
+    const ping = ctx.createOscillator();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(1480, now + 0.04);
+    ping.frequency.exponentialRampToValueAtTime(2240, now + 0.16);
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(0.001, now + 0.04);
+    pg.gain.linearRampToValueAtTime(0.09, now + 0.055);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    ping.connect(pg);
+    pg.connect(ctx.destination);
+    ping.start(now + 0.04);
+    ping.stop(now + 0.24);
+  }
+
+  /** Ratcheting brass wind-up key clicks for Level 5 Clockwork Felt Sheep */
+  public playClockworkWind(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const t = now + i * 0.045;
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(680 + i * 110, t);
+      osc.frequency.exponentialRampToValueAtTime(320 + i * 50, t + 0.032);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400 + i * 160, t);
+      bp.Q.setValueAtTime(4.0, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.04);
+    }
+  }
+
   /** Crisp cloth snap when resetting the yard */
   public playReset(): void {
     const ctx = this.ready();

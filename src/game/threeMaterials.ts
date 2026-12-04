@@ -51,6 +51,13 @@ export interface FeltMaterialLibrary {
   fairStripe: THREE.MeshPhysicalMaterial;
   chefWhite: THREE.MeshPhysicalMaterial;
   blueRibbon: THREE.MeshStandardMaterial;
+  nessieGreen: THREE.MeshPhysicalMaterial;
+  royalVelvet: THREE.MeshPhysicalMaterial;
+  cloudFluff: THREE.MeshPhysicalMaterial;
+  leatherBrown: THREE.MeshStandardMaterial;
+  porcelainBlue: THREE.MeshPhysicalMaterial;
+  airshipDeck: THREE.MeshStandardMaterial;
+  topiaryGreen: THREE.MeshPhysicalMaterial;
   dispose: () => void;
 }
 
@@ -864,6 +871,76 @@ export function createFeltMaterials(renderer: THREE.WebGLRenderer): FeltMaterial
       new THREE.MeshStandardMaterial({
         color: '#2e5d9f',
         roughness: 0.55,
+      })
+    ),
+    nessieGreen: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#2e8a6b',
+        bumpMap: feltBump,
+        bumpScale: 0.06,
+        roughness: 0.86,
+        sheen: 0.78,
+        sheenColor: new THREE.Color('#8ee8c4'),
+        side: THREE.DoubleSide,
+      })
+    ),
+    royalVelvet: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#8f1f34',
+        bumpMap: feltBump,
+        bumpScale: 0.04,
+        roughness: 0.84,
+        sheen: 0.92,
+        sheenRoughness: 0.65,
+        sheenColor: new THREE.Color('#f0788c'),
+        side: THREE.DoubleSide,
+      })
+    ),
+    cloudFluff: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#f8f6f0',
+        bumpMap: feltBump,
+        bumpScale: 0.055,
+        roughness: 0.92,
+        sheen: 0.85,
+        sheenColor: new THREE.Color('#ffffff'),
+      })
+    ),
+    leatherBrown: regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#5c3820',
+        bumpMap: feltBump,
+        bumpScale: 0.035,
+        roughness: 0.52,
+        metalness: 0.08,
+      })
+    ),
+    porcelainBlue: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#d8e9f5',
+        roughness: 0.16,
+        metalness: 0.04,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.1,
+      })
+    ),
+    airshipDeck: regMat(
+      new THREE.MeshStandardMaterial({
+        map: plankTex,
+        color: '#d9b589',
+        bumpMap: feltBump,
+        bumpScale: 0.035,
+        roughness: 0.78,
+      })
+    ),
+    topiaryGreen: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#467c46',
+        bumpMap: feltBump,
+        bumpScale: 0.075,
+        roughness: 0.92,
+        sheen: 0.7,
+        sheenColor: new THREE.Color('#9ed48a'),
       })
     ),
     dispose: () => {

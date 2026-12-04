@@ -43,10 +43,50 @@ export function createInitialTodos(level: LevelId): TodoProgress {
     wearDisguise: false,
     getGateKey: false,
     unlockGate: false,
+    // Level 2 — Village Fair Festival Sabotage
     crashBandstand: false,
-    knockJudgeHat: false,
-    pumpkinsInFountain: 0,
+    fairgoersRuffled: 0,
+    pumpkinOnTable: false,
+    judgeHatInFountain: false,
     dunkBerryPie: false,
+    // Level 3 — Loch Woolness Highland Games & Nessie Photobombing
+    toppleCaber: false,
+    ambushCaptain: false,
+    touristsFooled: 0,
+    dunkHaggisTrophy: false,
+    wearNessie: false,
+    nessieHoax: false,
+    // Level 4 — Castle McFluff Statue Stealth & Corgi Herding
+    ringGong: false,
+    corgisOnCarpet: 0,
+    fooledGuardAsStatue: false,
+    knockLadyWig: false,
+    wearRoyal: false,
+    royalMoo: false,
+    // Level 5 — Tartan Airship Tilt Physics & Clockwork Sheep
+    blastFoghorn: false,
+    clockSheepWound: 0,
+    sandbagsDropped: 0,
+    launchMegaShortbread: false,
+    wearAviator: false,
+    skyFinale: false,
+  };
+}
+
+function createDefaultGadget(): WorldState['gadget'] {
+  return {
+    x: 0,
+    y: 0,
+    wobble: 0,
+    activated: false,
+    costumeX: 0,
+    costumeY: 0,
+    costumeTaken: false,
+    finaleX: 0,
+    finaleY: 0,
+    finalePerformed: false,
+    deckTilt: 0,
+    deckTiltVel: 0,
   };
 }
 
@@ -64,9 +104,10 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
     });
   }
 
-  if (level === 2) {
-    return createLevel2World(started, dustMotes);
-  }
+  if (level === 2) return createLevel2World(started, dustMotes);
+  if (level === 3) return createLevel3World(started, dustMotes);
+  if (level === 4) return createLevel4World(started, dustMotes);
+  if (level === 5) return createLevel5World(started, dustMotes);
 
   // ── LEVEL 1: THE SCOTTISH COTTAGE YARD ─────────────────────────────────────
   const cottage = {
@@ -218,6 +259,7 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
     gate,
     key,
     bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
+    gadget: createDefaultGadget(),
     garden,
     pond,
     hideSpots,
@@ -250,6 +292,7 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
       hideSpotId: null,
       shooPushTimer: 0,
       disguisedAsMissus: false,
+      disguise: 'none',
       hasGateKey: false,
     },
     farmer: {
@@ -314,135 +357,60 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
   };
 }
 
+function makeVillager(
+  id: string,
+  name: string,
+  role: VillagerState['role'],
+  x: number,
+  y: number,
+  scale = 0.95,
+  extra: Partial<VillagerState> = {}
+): VillagerState {
+  return {
+    id,
+    name,
+    role,
+    x,
+    y,
+    homeX: x,
+    homeY: y,
+    vx: 0,
+    vy: 0,
+    yaw: Math.random() * Math.PI * 2,
+    walkCycle: 0,
+    jumpZ: 0,
+    jumpVz: 0,
+    wanderAngle: Math.random() * Math.PI * 2,
+    wanderTimer: 1.4 + Math.random() * 1.6,
+    panicTimer: 0,
+    cheerTimer: 0,
+    alertCooldown: 0,
+    calloutText: null,
+    calloutTimer: 0,
+    scale,
+    ...extra,
+  };
+}
+
 function createLevel2Villagers(): VillagerState[] {
   return [
-    {
-      id: 'v-piper',
-      name: 'Pip the Piper',
-      role: 'piper',
-      x: 1515,
-      y: 472,
-      homeX: 1515,
-      homeY: 472,
-      vx: 0,
-      vy: 0,
-      yaw: Math.PI * 0.65,
-      walkCycle: 0,
-      jumpZ: 0,
-      jumpVz: 0,
-      wanderAngle: 2.1,
-      wanderTimer: 2.4,
-      panicTimer: 0,
-      cheerTimer: 0,
-      alertCooldown: 0,
-      calloutText: null,
-      calloutTimer: 0,
-      scale: 0.98,
-    },
-    {
-      id: 'v-baker',
-      name: 'Mairi the Baker',
-      role: 'baker',
-      x: 590,
-      y: 865,
-      homeX: 590,
-      homeY: 865,
-      vx: 0,
-      vy: 0,
-      yaw: Math.PI * 0.45,
-      walkCycle: 0,
-      jumpZ: 0,
-      jumpVz: 0,
-      wanderAngle: 0.6,
-      wanderTimer: 1.8,
-      panicTimer: 0,
-      cheerTimer: 0,
-      alertCooldown: 0,
-      calloutText: null,
-      calloutTimer: 0,
-      scale: 0.94,
-    },
-    {
-      id: 'v-elder',
-      name: 'Old Hamish',
-      role: 'elder',
-      x: 1380,
-      y: 940,
-      homeX: 1380,
-      homeY: 940,
-      vx: 0,
-      vy: 0,
-      yaw: 0.1,
-      walkCycle: 0,
-      jumpZ: 0,
-      jumpVz: 0,
-      wanderAngle: 1.2,
-      wanderTimer: 2.1,
-      panicTimer: 0,
-      cheerTimer: 0,
-      alertCooldown: 0,
-      calloutText: null,
-      calloutTimer: 0,
-      scale: 0.96,
-    },
-    {
-      id: 'v-fairgoer',
-      name: 'Fiona',
-      role: 'fairgoer',
-      x: 935,
-      y: 575,
-      homeX: 935,
-      homeY: 575,
-      vx: 0,
-      vy: 0,
-      yaw: 2.4,
-      walkCycle: 0,
-      jumpZ: 0,
-      jumpVz: 0,
-      wanderAngle: 0.2,
-      wanderTimer: 1.4,
-      panicTimer: 0,
-      cheerTimer: 0,
-      alertCooldown: 0,
-      calloutText: null,
-      calloutTimer: 0,
-      scale: 0.94,
-    },
-    {
-      id: 'v-kid',
-      name: 'Wee Rory',
-      role: 'kid',
-      x: 730,
-      y: 660,
-      homeX: 730,
-      homeY: 660,
-      vx: 0,
-      vy: 0,
-      yaw: -0.4,
-      walkCycle: 0,
-      jumpZ: 0,
-      jumpVz: 0,
-      wanderAngle: -1.1,
-      wanderTimer: 1.2,
-      panicTimer: 0,
-      cheerTimer: 0,
-      alertCooldown: 0,
-      calloutText: null,
-      calloutTimer: 0,
-      scale: 0.74,
-    },
+    makeVillager('v-piper', 'Pip the Piper', 'piper', 1245, 345, 0.98, { yaw: Math.PI * 0.6 }),
+    makeVillager('v-baker', 'Mairi the Baker', 'baker', 1485, 725, 0.94, { yaw: Math.PI }),
+    makeVillager('v-elder', 'Old Hamish', 'elder', 815, 895, 0.96, { yaw: -0.4 }),
+    makeVillager('v-fairgoer', 'Fiona', 'fairgoer', 685, 575, 0.94, { yaw: 0.4 }),
+    makeVillager('v-kid', 'Wee Rory', 'kid', 1275, 920, 0.74, { yaw: -1.1 }),
   ];
 }
 
-/** LEVEL 2: THE HIGHLAND VILLAGE FAIR ("THE BONNIE FAIRGROUND") */
+/** LEVEL 2: THE HIGHLAND VILLAGE FAIR — RADIAL TOWN SQUARE & FESTIVAL SABOTAGE */
 function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState {
-  // Judge's Trestle Table footprint in NW corner
+  // Judge's Ribbon Table on the West flank!
   const cottage = {
-    x: 340,
-    y: 255,
-    w: 196,
-    h: 82,
-    porchY: 337,
+    x: 245,
+    y: 430,
+    w: 192,
+    h: 84,
+    porchY: 514,
     porchH: 30,
     doorOpen: 0,
   };
@@ -465,77 +433,79 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     dressHanging: false,
   };
 
-  // Pumpkin & Wool Market Stall area (SW)
+  // East Giant Pumpkin Market Stall & Weigh-In Patch
   const garden = {
-    x: 360,
-    y: 865,
-    w: 440,
-    h: 275,
+    x: 1525,
+    y: 560,
+    w: 365,
+    h: 270,
   };
 
-  // Stone Village Wishing Fountain (SE)
+  // Grand Stone Wishing Fountain dead CENTER of the village square!
   const pond = {
-    x: 1585,
-    y: 925,
-    rx: 162,
-    ry: 162,
-    dock: {
-      x: -500,
-      y: -500,
-      w: 0,
-      h: 0,
-    },
+    x: 1050,
+    y: 700,
+    rx: 150,
+    ry: 150,
+    dock: { x: -500, y: -500, w: 0, h: 0 },
   };
 
+  // North Village Bandstand overlooking the central fountain
   const bandstand = {
-    x: 1545,
-    y: 355,
+    x: 1050,
+    y: 265,
     drumWobble: 0,
     crashedOnce: false,
   };
 
+  // Judge's Prize Pumpkin Target Carpet right in front of the West Judge Table!
+  const gadget: WorldState['gadget'] = {
+    ...createDefaultGadget(),
+    finaleX: 505,
+    finaleY: 515,
+  };
+
   const hideSpots = [
-    { id: 'l2-hay-1', kind: 'hay' as const, x: 745, y: 405, rx: 48, ry: 27, wobble: 0 },
-    { id: 'l2-heather-1', kind: 'heather' as const, x: 1095, y: 365, rx: 50, ry: 29, wobble: 0 },
-    { id: 'l2-hay-2', kind: 'hay' as const, x: 985, y: 665, rx: 48, ry: 27, wobble: 0 },
-    { id: 'l2-heather-2', kind: 'heather' as const, x: 1265, y: 615, rx: 50, ry: 29, wobble: 0 },
-    { id: 'l2-hay-3', kind: 'hay' as const, x: 875, y: 985, rx: 48, ry: 27, wobble: 0 },
-    { id: 'l2-heather-3', kind: 'heather' as const, x: 1245, y: 1035, rx: 50, ry: 29, wobble: 0 },
-    { id: 'l2-hay-4', kind: 'hay' as const, x: 355, y: 695, rx: 46, ry: 26, wobble: 0 },
-    { id: 'l2-heather-4', kind: 'heather' as const, x: 1755, y: 625, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l2-hay-1', kind: 'hay' as const, x: 755, y: 360, rx: 48, ry: 27, wobble: 0 },
+    { id: 'l2-heather-1', kind: 'heather' as const, x: 1355, y: 365, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l2-hay-2', kind: 'hay' as const, x: 645, y: 745, rx: 48, ry: 27, wobble: 0 },
+    { id: 'l2-heather-2', kind: 'heather' as const, x: 1410, y: 895, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l2-hay-3', kind: 'hay' as const, x: 845, y: 1055, rx: 48, ry: 27, wobble: 0 },
+    { id: 'l2-heather-3', kind: 'heather' as const, x: 1265, y: 1055, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l2-hay-4', kind: 'hay' as const, x: 1455, y: 525, rx: 46, ry: 26, wobble: 0 },
   ];
 
   const trees = [
-    { id: 'lt1', x: 185, y: 230, scale: 1.08, kind: 'birch' as const, phase: 0.4, shiver: 0 },
-    { id: 'lt2', x: 205, y: 495, scale: 0.98, kind: 'pine' as const, phase: 1.3, shiver: 0 },
-    { id: 'lt3', x: 925, y: 210, scale: 1.04, kind: 'birch' as const, phase: 2.2, shiver: 0 },
-    { id: 'lt4', x: 1875, y: 245, scale: 1.1, kind: 'pine' as const, phase: 3.1, shiver: 0 },
-    { id: 'lt5', x: 1915, y: 540, scale: 1.0, kind: 'birch' as const, phase: 0.8, shiver: 0 },
-    { id: 'lt6', x: 1895, y: 1175, scale: 1.06, kind: 'pine' as const, phase: 1.9, shiver: 0 },
-    { id: 'lt7', x: 1295, y: 1225, scale: 1.02, kind: 'birch' as const, phase: 4.5, shiver: 0 },
-    { id: 'lt8', x: 215, y: 1175, scale: 1.04, kind: 'pine' as const, phase: 3.4, shiver: 0 },
+    { id: 'lt1', x: 205, y: 235, scale: 1.08, kind: 'birch' as const, phase: 0.4, shiver: 0 },
+    { id: 'lt2', x: 565, y: 215, scale: 1.0, kind: 'pine' as const, phase: 1.3, shiver: 0 },
+    { id: 'lt3', x: 1545, y: 215, scale: 1.04, kind: 'birch' as const, phase: 2.2, shiver: 0 },
+    { id: 'lt4', x: 1895, y: 265, scale: 1.1, kind: 'pine' as const, phase: 3.1, shiver: 0 },
+    { id: 'lt5', x: 1895, y: 1125, scale: 1.06, kind: 'pine' as const, phase: 1.9, shiver: 0 },
+    { id: 'lt6', x: 1545, y: 1215, scale: 1.02, kind: 'birch' as const, phase: 4.5, shiver: 0 },
+    { id: 'lt7', x: 555, y: 1205, scale: 1.0, kind: 'birch' as const, phase: 2.8, shiver: 0 },
+    { id: 'lt8', x: 215, y: 1125, scale: 1.04, kind: 'pine' as const, phase: 3.4, shiver: 0 },
   ];
 
+  // Prize Giant Pumpkins on the East Market Patch — roll one onto the West Judge Carpet!
   const veggies: VeggieProp[] = [
-    { id: 'pump-1', kind: 'pumpkin', x: 465, y: 955, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.1 },
-    { id: 'pump-2', kind: 'pumpkin', x: 585, y: 945, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.15, vrot: 0, inPond: false, bobPhase: 1.2 },
-    { id: 'pump-3', kind: 'pumpkin', x: 705, y: 965, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.08, vrot: 0, inPond: false, bobPhase: 2.3 },
-    { id: 'pump-4', kind: 'pumpkin', x: 535, y: 1075, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.12, vrot: 0, inPond: false, bobPhase: 3.4 },
-    { id: 'pump-5', kind: 'pumpkin', x: 675, y: 1085, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.18, vrot: 0, inPond: false, bobPhase: 4.5 },
-    { id: 'l2-cab-1', kind: 'cabbage', x: 445, y: 1075, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.04, vrot: 0, inPond: false, bobPhase: 0.7 },
-    { id: 'l2-cab-2', kind: 'cabbage', x: 765, y: 1045, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.06, vrot: 0, inPond: false, bobPhase: 2.0 },
+    { id: 'pump-1', kind: 'pumpkin', x: 1615, y: 635, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.1 },
+    { id: 'pump-2', kind: 'pumpkin', x: 1735, y: 645, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.15, vrot: 0, inPond: false, bobPhase: 1.2 },
+    { id: 'pump-3', kind: 'pumpkin', x: 1630, y: 760, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.08, vrot: 0, inPond: false, bobPhase: 2.3 },
+    { id: 'pump-4', kind: 'pumpkin', x: 1760, y: 765, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.12, vrot: 0, inPond: false, bobPhase: 3.4 },
+    { id: 'l2-cab-1', kind: 'cabbage', x: 1835, y: 695, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.04, vrot: 0, inPond: false, bobPhase: 0.7 },
   ];
 
+  // Square Promenade looping all the way around the Central Wishing Fountain!
   const patrolWaypoints = [
-    { x: 650, y: 495 },
-    { x: 1125, y: 495 },
-    { x: 1385, y: 635 },
-    { x: 1275, y: 925 },
-    { x: 965, y: 845 },
-    { x: 625, y: 745 },
+    { x: 670, y: 455 },
+    { x: 1050, y: 445 },
+    { x: 1415, y: 465 },
+    { x: 1425, y: 940 },
+    { x: 1050, y: 960 },
+    { x: 675, y: 940 },
   ];
 
-  const judgeStart = { x: 1125, y: 495 };
+  const judgeStart = { x: 1050, y: 445 };
 
   return {
     level: 2,
@@ -549,9 +519,10 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     screenShake: 0,
     cottage,
     clothesline,
-    gate: { x: WALL_MIN_X, y: 660, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    gate: { x: 1050, y: WALL_MAX_Y, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
     key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
     bandstand,
+    gadget,
     garden,
     pond,
     hideSpots,
@@ -561,14 +532,14 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     dustMotes,
     patrolWaypoints,
     cow: {
-      x: 270,
-      y: 660,
+      x: 1050,
+      y: 1140,
       vx: 0,
       vy: 0,
       facing: 1,
-      yaw: 0,
-      moveDirX: 1,
-      moveDirY: 0,
+      yaw: -Math.PI * 0.5,
+      moveDirX: 0,
+      moveDirY: -1,
       visualFlip: 1,
       walkCycle: 0,
       stepTimer: 0,
@@ -577,13 +548,14 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       mooCooldown: 0,
       chargeTimer: 0,
       chargeCooldown: 0,
-      chargeDirX: 1,
-      chargeDirY: 0,
+      chargeDirX: 0,
+      chargeDirY: -1,
       cowmouflaged: false,
       hideKind: null,
       hideSpotId: null,
       shooPushTimer: 0,
       disguisedAsMissus: true, // Arrives at the Village Fair proudly wearing Mrs. McWool's bonnet!
+      disguise: 'missus',
       hasGateKey: false,
     },
     farmer: {
@@ -591,10 +563,10 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       y: judgeStart.y,
       vx: 0,
       vy: 0,
-      facing: -1,
-      yaw: Math.PI,
-      visualFlip: -1,
-      lookAngle: Math.PI,
+      facing: 1,
+      yaw: 0,
+      visualFlip: 1,
+      lookAngle: 0,
       mode: 'PATROL',
       modeTimer: 0,
       fixTimer: 0,
@@ -604,13 +576,13 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       stepTimer: 0,
       jumpZ: 0,
       jumpVz: 0,
-      hasTin: true, // Carries the Prize Berry Pie!
-      hasCap: true, // Wears the Tall White Judge Toque!
+      hasTin: true,
+      hasCap: true,
       insideCottage: false,
       peekTimer: 0,
       sweatTimer: 0,
-      calloutText: 'Welcome to the Fair!',
-      calloutTimer: 2.2,
+      calloutText: 'Welcome to the Fair Square!',
+      calloutTimer: 2.3,
     },
     tin: {
       x: judgeStart.x + 20,
@@ -636,10 +608,440 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       vrot: 0,
       wornByFarmer: true,
       knockedOnce: false,
+      inPond: false,
+      bobPhase: 0,
     },
     particles: [],
     villagers: createLevel2Villagers(),
     todos: createInitialTodos(2),
+    smokeTimer: 0,
+    startledFarmerOnce: false,
+    caughtTimer: 0,
+    caughtCount: 0,
+    caughtReason: null,
+  };
+}
+
+/** LEVEL 3: LOCH WOOLNESS PIER & HIGHLAND GAMES — COASTAL WATERFRONT & NESSIE PHOTOBOMBING */
+function createLevel3World(started: boolean, dustMotes: DustMote[]): WorldState {
+  // Small Harbor Ticket Table on the far SW
+  const cottage = {
+    x: 245,
+    y: 1065,
+    w: 185,
+    h: 82,
+    porchY: 1147,
+    porchH: 24,
+    doorOpen: 0,
+  };
+  // Lakeside Tartan Picnic Blanket (SW)
+  const garden = { x: 465, y: 970, w: 360, h: 200 };
+
+  // Massive Misty Loch Woolness Shoreline along the ENTIRE EAST FLANK + Long Wooden Pier!
+  const pond = {
+    x: 1735,
+    y: 720,
+    rx: 280,
+    ry: 455,
+    dock: { x: 1220, y: 678, w: 275, h: 86 },
+  };
+
+  const gadget: WorldState['gadget'] = {
+    x: 475, // NW Highland Games Caber Toss Ring
+    y: 315,
+    wobble: 0,
+    activated: false,
+    costumeX: 980, // North-Center Nessie Souvenir Kiosk (available immediately!)
+    costumeY: 270,
+    costumeTaken: false,
+    finaleX: 1445, // Tip of the Long Wooden Pier over Loch Woolness!
+    finaleY: 720,
+    finalePerformed: false,
+    deckTilt: 0,
+    deckTiltVel: 0,
+  };
+
+  const hideSpots = [
+    { id: 'l3-rope-1', kind: 'rope' as const, x: 755, y: 445, rx: 48, ry: 28, wobble: 0 },
+    { id: 'l3-heather-1', kind: 'heather' as const, x: 1145, y: 410, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l3-rope-2', kind: 'rope' as const, x: 895, y: 715, rx: 48, ry: 28, wobble: 0 },
+    { id: 'l3-heather-2', kind: 'heather' as const, x: 1175, y: 855, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l3-rope-3', kind: 'rope' as const, x: 645, y: 845, rx: 48, ry: 28, wobble: 0 },
+    { id: 'l3-heather-3', kind: 'heather' as const, x: 1035, y: 1075, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l3-rope-4', kind: 'rope' as const, x: 355, y: 515, rx: 46, ry: 27, wobble: 0 },
+  ];
+
+  const trees = [
+    { id: 'l3t1', x: 195, y: 235, scale: 1.12, kind: 'pine' as const, phase: 0.3, shiver: 0 },
+    { id: 'l3t2', x: 205, y: 440, scale: 0.98, kind: 'pine' as const, phase: 1.1, shiver: 0 },
+    { id: 'l3t3', x: 745, y: 205, scale: 1.05, kind: 'birch' as const, phase: 2.1, shiver: 0 },
+    { id: 'l3t4', x: 1295, y: 215, scale: 1.1, kind: 'pine' as const, phase: 3.2, shiver: 0 },
+    { id: 'l3t5', x: 1245, y: 1205, scale: 1.04, kind: 'birch' as const, phase: 4.1, shiver: 0 },
+    { id: 'l3t6', x: 205, y: 920, scale: 1.05, kind: 'pine' as const, phase: 3.5, shiver: 0 },
+  ];
+
+  // Fun picnic tartan thermoses as bonus bowling props along the SW picnic blanket
+  const veggies: VeggieProp[] = [
+    { id: 'therm-1', kind: 'thermos', x: 545, y: 1045, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.2 },
+    { id: 'therm-2', kind: 'thermos', x: 645, y: 1035, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.1, vrot: 0, inPond: false, bobPhase: 1.1 },
+    { id: 'therm-3', kind: 'thermos', x: 745, y: 1060, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.15, vrot: 0, inPond: false, bobPhase: 2.0 },
+  ];
+
+  // Waterfront Promenade Loop hugging the Loch shore & Pier entrance
+  const patrolWaypoints = [
+    { x: 640, y: 495 },
+    { x: 1125, y: 475 },
+    { x: 1185, y: 720 },
+    { x: 1125, y: 965 },
+    { x: 665, y: 925 },
+    { x: 555, y: 700 },
+  ];
+
+  const start = { x: 1125, y: 475 };
+
+  // 4 Camera-toting Loch Tourists to photobomb in Nessie Disguise + Piper Lachlan!
+  const villagers: VillagerState[] = [
+    makeVillager('l3-t1', 'Tourist Angie', 'tourist', 1125, 575, 0.94),
+    makeVillager('l3-t2', 'Tourist Callum', 'tourist', 795, 865, 0.96),
+    makeVillager('l3-t3', 'Tourist Dougie', 'tourist', 1155, 920, 0.95),
+    makeVillager('l3-t4', 'Wee Tourist Isla', 'tourist', 705, 535, 0.78),
+    makeVillager('l3-p1', 'Piper Lachlan', 'piper', 630, 345, 0.98),
+  ];
+
+  return {
+    level: 3,
+    width: WORLD_W,
+    height: WORLD_H,
+    time: 0,
+    elapsedPlayTime: 0,
+    started,
+    victory: false,
+    victoryTime: null,
+    screenShake: 0,
+    cottage,
+    clothesline: {
+      leftX: 0, rightX: 0, y: 0, sway: 0, sweaterHanging: false,
+      sweaterX: 0, sweaterY: 0, sweaterZ: 0, sweaterVx: 0, sweaterVy: 0, sweaterVz: 0,
+      sweaterRot: 0, sweaterVrot: 0, pulledOnce: true, dressHanging: false,
+    },
+    gate: { x: WALL_MIN_X, y: 690, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
+    bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
+    gadget,
+    garden,
+    pond,
+    hideSpots,
+    trees,
+    fencePosts: [],
+    veggies,
+    dustMotes,
+    patrolWaypoints,
+    cow: {
+      x: 310, y: 690, vx: 0, vy: 0, facing: 1, yaw: 0, moveDirX: 1, moveDirY: 0, visualFlip: 1,
+      walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
+      chargeCooldown: 0, chargeDirX: 1, chargeDirY: 0, cowmouflaged: false, hideKind: null,
+      hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+    },
+    farmer: {
+      x: start.x, y: start.y, vx: 0, vy: 0, facing: -1, yaw: Math.PI, visualFlip: -1, lookAngle: Math.PI,
+      mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 2, walkCycle: 0,
+      stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
+      peekTimer: 0, sweatTimer: 0, calloutText: 'No monsters on MY loch!', calloutTimer: 2.5,
+    },
+    tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
+    cap: { x: start.x, y: start.y, z: 56, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
+    particles: [],
+    villagers,
+    todos: createInitialTodos(3),
+    smokeTimer: 0,
+    startledFarmerOnce: false,
+    caughtTimer: 0,
+    caughtCount: 0,
+    caughtReason: null,
+  };
+}
+
+/** LEVEL 4: CASTLE MCFLUFF — SYMMETRICAL PALACE COURTYARD, TOPIARY STATUE STEALTH & CORGI HERDING */
+function createLevel4World(started: boolean, dustMotes: DustMote[]): WorldState {
+  // Towering Castle Gatehouse dead NORTH-CENTER!
+  const cottage = {
+    x: 935,
+    y: 162,
+    w: 230,
+    h: 112,
+    porchY: 274,
+    porchH: 28,
+    doorOpen: 0,
+  };
+  // West Wing Royal Tea Lawn
+  const garden = { x: 255, y: 495, w: 300, h: 255 };
+  // South-West Ornamental Castle Moat Basin
+  const pond = {
+    x: 345,
+    y: 1075,
+    rx: 155,
+    ry: 130,
+    dock: { x: 472, y: 1038, w: 92, h: 66 },
+  };
+  const gadget: WorldState['gadget'] = {
+    x: 1685, // East Wing Brass Dinner Gong!
+    y: 660,
+    wobble: 0,
+    activated: false,
+    costumeX: 1625, // North-East Royal Wardrobe Hamper (gives Royal Immunity from Guards!)
+    costumeY: 315,
+    costumeTaken: false,
+    finaleX: 1050, // Center Crimson Velvet Throne + Grand Red Carpet!
+    finaleY: 445,
+    finalePerformed: false,
+    deckTilt: 0,
+    deckTiltVel: 0,
+  };
+
+  // Symmetrical Royal Topiary Plinths flanking the Guards' patrol lanes so you can FREEZE as a statue!
+  const hideSpots = [
+    { id: 'l4-top-1', kind: 'topiary' as const, x: 675, y: 545, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-top-2', kind: 'topiary' as const, x: 1425, y: 545, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-top-3', kind: 'topiary' as const, x: 675, y: 865, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-top-4', kind: 'topiary' as const, x: 1425, y: 865, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-top-5', kind: 'topiary' as const, x: 1050, y: 895, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-heather-1', kind: 'heather' as const, x: 435, y: 345, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l4-heather-2', kind: 'heather' as const, x: 1685, y: 1015, rx: 50, ry: 29, wobble: 0 },
+  ];
+
+  const trees = [
+    { id: 'l4t1', x: 215, y: 235, scale: 1.04, kind: 'hedge' as const, phase: 0.4, shiver: 0 },
+    { id: 'l4t2', x: 635, y: 220, scale: 1.02, kind: 'hedge' as const, phase: 1.2, shiver: 0 },
+    { id: 'l4t3', x: 1465, y: 220, scale: 1.02, kind: 'hedge' as const, phase: 2.1, shiver: 0 },
+    { id: 'l4t4', x: 1885, y: 245, scale: 1.05, kind: 'hedge' as const, phase: 3.0, shiver: 0 },
+    { id: 'l4t5', x: 1885, y: 1155, scale: 1.04, kind: 'hedge' as const, phase: 1.7, shiver: 0 },
+    { id: 'l4t6', x: 1455, y: 1215, scale: 1.02, kind: 'hedge' as const, phase: 4.2, shiver: 0 },
+    { id: 'l4t7', x: 645, y: 1215, scale: 1.02, kind: 'hedge' as const, phase: 3.6, shiver: 0 },
+  ];
+
+  // Delicate Royal Porcelain Teapots decorating the West Tea Lawn
+  const veggies: VeggieProp[] = [
+    { id: 'pot-1', kind: 'teapot', x: 340, y: 580, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.1 },
+    { id: 'pot-2', kind: 'teapot', x: 455, y: 575, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.1, vrot: 0, inPond: false, bobPhase: 1.2 },
+    { id: 'pot-3', kind: 'teapot', x: 395, y: 675, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.12, vrot: 0, inPond: false, bobPhase: 2.4 },
+  ];
+
+  // Lady Pompous McFluff parades gracefully around the Palace Courtyard
+  const patrolWaypoints = [
+    { x: 585, y: 415 },
+    { x: 1050, y: 595 },
+    { x: 1515, y: 415 },
+    { x: 1515, y: 985 },
+    { x: 1050, y: 1015 },
+    { x: 585, y: 985 },
+  ];
+
+  const start = { x: 585, y: 415 };
+
+  // 2 Patrolling Royal Bearskin Guards (WITH VISION CONES!) + 3 Herdable Royal Corgis!
+  const villagers: VillagerState[] = [
+    makeVillager('l4-g1', 'Guard Fergus', 'guard', 795, 455, 1.02, {
+      yaw: Math.PI * 0.5,
+      patrolTargetX: 795,
+      patrolTargetY: 945,
+      patrolReturning: false,
+    }),
+    makeVillager('l4-g2', 'Guard Wallace', 'guard', 1305, 945, 1.02, {
+      yaw: -Math.PI * 0.5,
+      patrolTargetX: 1305,
+      patrolTargetY: 455,
+      patrolReturning: false,
+    }),
+    makeVillager('l4-c1', 'Sir Barksalot', 'corgi', 505, 785, 0.92),
+    makeVillager('l4-c2', 'Duchess Biscuit', 'corgi', 1585, 845, 0.9),
+    makeVillager('l4-c3', 'Lord Wiggles', 'corgi', 715, 1085, 0.88),
+  ];
+
+  return {
+    level: 4,
+    width: WORLD_W,
+    height: WORLD_H,
+    time: 0,
+    elapsedPlayTime: 0,
+    started,
+    victory: false,
+    victoryTime: null,
+    screenShake: 0,
+    cottage,
+    clothesline: {
+      leftX: 0, rightX: 0, y: 0, sway: 0, sweaterHanging: false,
+      sweaterX: 0, sweaterY: 0, sweaterZ: 0, sweaterVx: 0, sweaterVy: 0, sweaterVz: 0,
+      sweaterRot: 0, sweaterVrot: 0, pulledOnce: true, dressHanging: false,
+    },
+    gate: { x: 1050, y: WALL_MAX_Y, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
+    bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
+    gadget,
+    garden,
+    pond,
+    hideSpots,
+    trees,
+    fencePosts: [],
+    veggies,
+    dustMotes,
+    patrolWaypoints,
+    cow: {
+      x: 1050, y: 1175, vx: 0, vy: 0, facing: 1, yaw: -Math.PI * 0.5, moveDirX: 0, moveDirY: -1, visualFlip: 1,
+      walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
+      chargeCooldown: 0, chargeDirX: 0, chargeDirY: -1, cowmouflaged: false, hideKind: null,
+      hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+    },
+    farmer: {
+      x: start.x, y: start.y, vx: 0, vy: 0, facing: 1, yaw: 0, visualFlip: 1, lookAngle: 0,
+      mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 1, walkCycle: 0,
+      stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
+      peekTimer: 0, sweatTimer: 0, calloutText: 'Pinkies up! Keep out the riff-raff!', calloutTimer: 2.5,
+    },
+    tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
+    cap: { x: start.x, y: start.y, z: 58, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
+    particles: [],
+    villagers,
+    todos: createInitialTodos(4),
+    smokeTimer: 0,
+    startledFarmerOnce: false,
+    caughtTimer: 0,
+    caughtCount: 0,
+    caughtReason: null,
+  };
+}
+
+/** LEVEL 5: THE GRAND TARTAN AIRSHIP — EAST-WEST SKY DECK, TILT PHYSICS & CLOCKWORK SHEEP */
+function createLevel5World(started: boolean, dustMotes: DustMote[]): WorldState {
+  // Captain's Bridge Helm at the WEST STERN!
+  const cottage = {
+    x: 185,
+    y: 612,
+    w: 195,
+    h: 175,
+    porchY: 787,
+    porchH: 20,
+    doorOpen: 0,
+  };
+  // Cargo Hold mat tucked near the stern
+  const garden = { x: 430, y: 585, w: 205, h: 230 };
+
+  // Glowing Brass Sky Drop Hatch dead CENTER of the airship deck!
+  const pond = {
+    x: 1050,
+    y: 700,
+    rx: 146,
+    ry: 146,
+    dock: { x: -500, y: -500, w: 0, h: 0 },
+  };
+
+  const gadget: WorldState['gadget'] = {
+    x: 1050, // North Mid-Deck Giant Brass Steam Foghorn!
+    y: 265,
+    wobble: 0,
+    activated: false,
+    costumeX: 525, // South-West Aviator Steamer Trunk
+    costumeY: 1085,
+    costumeTaken: false,
+    finaleX: 1755, // Far EAST BOW Sky Launch Ramp pointing into the clouds!
+    finaleY: 700,
+    finalePerformed: false,
+    deckTilt: 0,
+    deckTiltVel: 0,
+  };
+
+  // Drifting Fluffy Wool-Cloud Cover mounds arranged symmetrically down the sky deck
+  const hideSpots = [
+    { id: 'l5-cl-1', kind: 'cloud' as const, x: 760, y: 390, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l5-cl-2', kind: 'cloud' as const, x: 1340, y: 390, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l5-cl-3', kind: 'cloud' as const, x: 760, y: 1010, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l5-cl-4', kind: 'cloud' as const, x: 1340, y: 1010, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l5-cl-5', kind: 'cloud' as const, x: 1495, y: 700, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l5-cl-6', kind: 'cloud' as const, x: 525, y: 375, rx: 48, ry: 28, wobble: 0 },
+  ];
+
+  const trees = [
+    { id: 'l5t1', x: 245, y: 235, scale: 1.0, kind: 'cloudPillar' as const, phase: 0.4, shiver: 0 },
+    { id: 'l5t2', x: 660, y: 215, scale: 1.0, kind: 'cloudPillar' as const, phase: 1.2, shiver: 0 },
+    { id: 'l5t3', x: 1440, y: 215, scale: 1.0, kind: 'cloudPillar' as const, phase: 2.0, shiver: 0 },
+    { id: 'l5t4', x: 1875, y: 245, scale: 1.02, kind: 'cloudPillar' as const, phase: 3.1, shiver: 0 },
+    { id: 'l5t5', x: 1875, y: 1155, scale: 1.02, kind: 'cloudPillar' as const, phase: 1.6, shiver: 0 },
+    { id: 'l5t6', x: 1050, y: 1215, scale: 1.0, kind: 'cloudPillar' as const, phase: 4.0, shiver: 0 },
+    { id: 'l5t7', x: 245, y: 1155, scale: 1.0, kind: 'cloudPillar' as const, phase: 3.5, shiver: 0 },
+  ];
+
+  // Heavy Ballast Sandbags placed at the 4 deck quadrants — kick 3 down the CENTER Sky Hatch!
+  const veggies: VeggieProp[] = [
+    { id: 'bag-1', kind: 'sandbag', x: 685, y: 505, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.2 },
+    { id: 'bag-2', kind: 'sandbag', x: 685, y: 895, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.1, vrot: 0, inPond: false, bobPhase: 1.3 },
+    { id: 'bag-3', kind: 'sandbag', x: 1415, y: 505, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.12, vrot: 0, inPond: false, bobPhase: 2.2 },
+    { id: 'bag-4', kind: 'sandbag', x: 1415, y: 895, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.08, vrot: 0, inPond: false, bobPhase: 3.1 },
+    { id: 'bag-5', kind: 'sandbag', x: 745, y: 700, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.14, vrot: 0, inPond: false, bobPhase: 4.3 },
+  ];
+
+  // Professor Woolsworth loops symmetrically around the Center Sky Drop Hatch!
+  const patrolWaypoints = [
+    { x: 705, y: 455 },
+    { x: 1395, y: 455 },
+    { x: 1415, y: 945 },
+    { x: 705, y: 945 },
+  ];
+
+  const start = { x: 1395, y: 455 };
+
+  // 3 Overwindable Clockwork Felt Sheep + 2 Sky-Passengers!
+  const villagers: VillagerState[] = [
+    makeVillager('l5-s1', 'Baa-Bot 3000', 'clocksheep', 835, 485, 1.0),
+    makeVillager('l5-s2', 'Wool-E', 'clocksheep', 1320, 485, 0.96),
+    makeVillager('l5-s3', 'Mutton-Tron', 'clocksheep', 1320, 920, 0.98),
+    makeVillager('l5-t1', 'Sky-Passenger Clara', 'tourist', 1050, 1085, 0.94),
+    makeVillager('l5-k1', 'Wee Rory Jr.', 'kid', 1585, 485, 0.75),
+  ];
+
+  return {
+    level: 5,
+    width: WORLD_W,
+    height: WORLD_H,
+    time: 0,
+    elapsedPlayTime: 0,
+    started,
+    victory: false,
+    victoryTime: null,
+    screenShake: 0,
+    cottage,
+    clothesline: {
+      leftX: 0, rightX: 0, y: 0, sway: 0, sweaterHanging: false,
+      sweaterX: 0, sweaterY: 0, sweaterZ: 0, sweaterVx: 0, sweaterVy: 0, sweaterVz: 0,
+      sweaterRot: 0, sweaterVrot: 0, pulledOnce: true, dressHanging: false,
+    },
+    gate: { x: WALL_MIN_X, y: 700, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
+    bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
+    gadget,
+    garden,
+    pond,
+    hideSpots,
+    trees,
+    fencePosts: [],
+    veggies,
+    dustMotes,
+    patrolWaypoints,
+    cow: {
+      x: 515, y: 700, vx: 0, vy: 0, facing: 1, yaw: 0, moveDirX: 1, moveDirY: 0, visualFlip: 1,
+      walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
+      chargeCooldown: 0, chargeDirX: 1, chargeDirY: 0, cowmouflaged: false, hideKind: null,
+      hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+    },
+    farmer: {
+      x: start.x, y: start.y, vx: 0, vy: 0, facing: -1, yaw: Math.PI, visualFlip: -1, lookAngle: Math.PI,
+      mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 2, walkCycle: 0,
+      stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
+      peekTimer: 0, sweatTimer: 0, calloutText: 'Full steam! Mind the sky hatch!', calloutTimer: 2.5,
+    },
+    tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
+    cap: { x: start.x, y: start.y, z: 56, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
+    particles: [],
+    villagers,
+    todos: createInitialTodos(5),
     smokeTimer: 0,
     startledFarmerOnce: false,
     caughtTimer: 0,
@@ -957,11 +1359,50 @@ export function isLevel1CoreComplete(todos: TodoProgress): boolean {
 export function isLevel2Complete(todos: TodoProgress): boolean {
   return (
     todos.crashBandstand &&
-    todos.knockJudgeHat &&
-    todos.pumpkinsInFountain >= 3 &&
-    todos.cowmouflage &&
+    todos.fairgoersRuffled >= 4 &&
+    todos.pumpkinOnTable &&
+    todos.judgeHatInFountain &&
     todos.dunkBerryPie
   );
+}
+
+export function isLevel3CoreComplete(todos: TodoProgress): boolean {
+  return (
+    todos.toppleCaber &&
+    todos.ambushCaptain &&
+    todos.touristsFooled >= 3 &&
+    todos.dunkHaggisTrophy
+  );
+}
+
+export function isLevel3Complete(todos: TodoProgress): boolean {
+  return isLevel3CoreComplete(todos) && todos.wearNessie && todos.nessieHoax;
+}
+
+export function isLevel4CoreComplete(todos: TodoProgress): boolean {
+  return (
+    todos.ringGong &&
+    todos.corgisOnCarpet >= 3 &&
+    todos.fooledGuardAsStatue &&
+    todos.knockLadyWig
+  );
+}
+
+export function isLevel4Complete(todos: TodoProgress): boolean {
+  return isLevel4CoreComplete(todos) && todos.wearRoyal && todos.royalMoo;
+}
+
+export function isLevel5CoreComplete(todos: TodoProgress): boolean {
+  return (
+    todos.blastFoghorn &&
+    todos.clockSheepWound >= 3 &&
+    todos.sandbagsDropped >= 3 &&
+    todos.launchMegaShortbread
+  );
+}
+
+export function isLevel5Complete(todos: TodoProgress): boolean {
+  return isLevel5CoreComplete(todos) && todos.wearAviator && todos.skyFinale;
 }
 
 export interface StepCallbacks {
@@ -990,6 +1431,33 @@ export function stepWorld(
   }
   world.gate.hintTimer = Math.max(0, world.gate.hintTimer - dt);
   world.bandstand.drumWobble = Math.max(0, world.bandstand.drumWobble - dt * 2.4);
+  world.gadget.wobble = Math.max(0, world.gadget.wobble - dt * 2.2);
+
+  // Level 5 Airship springy deck-tilt + live gravity-slide physics!
+  if (world.level === 5) {
+    const springK = 11.5;
+    const damp = 2.4;
+    const acc = -springK * world.gadget.deckTilt - damp * world.gadget.deckTiltVel;
+    world.gadget.deckTiltVel += acc * dt;
+    world.gadget.deckTilt += world.gadget.deckTiltVel * dt;
+    world.gadget.deckTilt = clamp(world.gadget.deckTilt, -0.15, 0.15);
+
+    // Sideways tilt-slide impulse on loose airship props and Angus!
+    if (Math.abs(world.gadget.deckTilt) > 0.012 && world.started) {
+      const slideAccel = -world.gadget.deckTilt * 1650;
+      if (!world.cow.cowmouflaged && world.cow.chargeTimer <= 0) {
+        world.cow.vx += slideAccel * 0.42 * dt;
+      }
+      for (const v of world.veggies) {
+        if (!v.inPond && v.z <= 1) {
+          v.vx += slideAccel * dt;
+        }
+      }
+      if (!world.tin.heldByFarmer && !world.tin.inPond && world.tin.z <= 1) {
+        world.tin.vx += slideAccel * dt;
+      }
+    }
+  }
 
   // Smooth gate swing open animation
   if (world.gate.unlocked && world.gate.openProgress < 1) {
@@ -1060,7 +1528,7 @@ export function stepWorld(
   updateCow(world, input, dt, callbacks);
   updateFarmer(world, dt, callbacks);
   if (world.villagers.length > 0) {
-    updateVillagers(world, dt);
+    updateVillagers(world, dt, callbacks);
   }
   updateTin(world, dt);
   updateCap(world, dt);
@@ -1083,6 +1551,16 @@ export function stepWorld(
     spawnVictoryConfetti(world, world.cow.x, world.cow.y);
   }
 
+  // Levels 3, 4, 5 Finale highlight trigger once core tasks are done!
+  if (
+    !world.todos.finaleUnlocked &&
+    ((world.level === 3 && isLevel3CoreComplete(world.todos)) ||
+      (world.level === 4 && isLevel4CoreComplete(world.todos)) ||
+      (world.level === 5 && isLevel5CoreComplete(world.todos)))
+  ) {
+    world.todos.finaleUnlocked = true;
+  }
+
   const todosChanged =
     prevTodos.cowmouflage !== world.todos.cowmouflage ||
     prevTodos.knockCap !== world.todos.knockCap ||
@@ -1094,20 +1572,45 @@ export function stepWorld(
     prevTodos.getGateKey !== world.todos.getGateKey ||
     prevTodos.unlockGate !== world.todos.unlockGate ||
     prevTodos.crashBandstand !== world.todos.crashBandstand ||
-    prevTodos.knockJudgeHat !== world.todos.knockJudgeHat ||
-    prevTodos.pumpkinsInFountain !== world.todos.pumpkinsInFountain ||
-    prevTodos.dunkBerryPie !== world.todos.dunkBerryPie;
+    prevTodos.fairgoersRuffled !== world.todos.fairgoersRuffled ||
+    prevTodos.pumpkinOnTable !== world.todos.pumpkinOnTable ||
+    prevTodos.judgeHatInFountain !== world.todos.judgeHatInFountain ||
+    prevTodos.dunkBerryPie !== world.todos.dunkBerryPie ||
+    prevTodos.toppleCaber !== world.todos.toppleCaber ||
+    prevTodos.ambushCaptain !== world.todos.ambushCaptain ||
+    prevTodos.touristsFooled !== world.todos.touristsFooled ||
+    prevTodos.dunkHaggisTrophy !== world.todos.dunkHaggisTrophy ||
+    prevTodos.wearNessie !== world.todos.wearNessie ||
+    prevTodos.nessieHoax !== world.todos.nessieHoax ||
+    prevTodos.ringGong !== world.todos.ringGong ||
+    prevTodos.corgisOnCarpet !== world.todos.corgisOnCarpet ||
+    prevTodos.fooledGuardAsStatue !== world.todos.fooledGuardAsStatue ||
+    prevTodos.knockLadyWig !== world.todos.knockLadyWig ||
+    prevTodos.wearRoyal !== world.todos.wearRoyal ||
+    prevTodos.royalMoo !== world.todos.royalMoo ||
+    prevTodos.blastFoghorn !== world.todos.blastFoghorn ||
+    prevTodos.clockSheepWound !== world.todos.clockSheepWound ||
+    prevTodos.sandbagsDropped !== world.todos.sandbagsDropped ||
+    prevTodos.launchMegaShortbread !== world.todos.launchMegaShortbread ||
+    prevTodos.wearAviator !== world.todos.wearAviator ||
+    prevTodos.skyFinale !== world.todos.skyFinale;
 
   if (todosChanged) {
     callbacks.onTodosChange?.({ ...world.todos });
 
-    if (world.level === 2 && isLevel2Complete(world.todos) && !world.victory) {
+    const levelCompleted =
+      (world.level === 2 && isLevel2Complete(world.todos)) ||
+      (world.level === 3 && isLevel3Complete(world.todos)) ||
+      (world.level === 4 && isLevel4Complete(world.todos)) ||
+      (world.level === 5 && isLevel5Complete(world.todos));
+
+    if (levelCompleted && !world.victory) {
       world.victory = true;
       world.victoryTime = world.elapsedPlayTime;
       soundEngine.playVictoryFanfare();
       spawnVictoryConfetti(world, world.cow.x, world.cow.y);
       spawnVictoryConfetti(world, world.pond.x, world.pond.y);
-      callbacks.onVictory?.(world.elapsedPlayTime, 2);
+      callbacks.onVictory?.(world.elapsedPlayTime, world.level);
     } else if (
       prevTodos.cowmouflage !== world.todos.cowmouflage ||
       prevTodos.knockCap !== world.todos.knockCap ||
@@ -1116,17 +1619,39 @@ export function stepWorld(
       prevTodos.wearDisguise !== world.todos.wearDisguise ||
       prevTodos.getGateKey !== world.todos.getGateKey ||
       prevTodos.crashBandstand !== world.todos.crashBandstand ||
-      prevTodos.knockJudgeHat !== world.todos.knockJudgeHat ||
+      prevTodos.pumpkinOnTable !== world.todos.pumpkinOnTable ||
+      prevTodos.judgeHatInFountain !== world.todos.judgeHatInFountain ||
       prevTodos.dunkBerryPie !== world.todos.dunkBerryPie ||
+      prevTodos.toppleCaber !== world.todos.toppleCaber ||
+      prevTodos.ambushCaptain !== world.todos.ambushCaptain ||
+      prevTodos.dunkHaggisTrophy !== world.todos.dunkHaggisTrophy ||
+      prevTodos.wearNessie !== world.todos.wearNessie ||
+      prevTodos.nessieHoax !== world.todos.nessieHoax ||
+      prevTodos.ringGong !== world.todos.ringGong ||
+      prevTodos.fooledGuardAsStatue !== world.todos.fooledGuardAsStatue ||
+      prevTodos.knockLadyWig !== world.todos.knockLadyWig ||
+      prevTodos.wearRoyal !== world.todos.wearRoyal ||
+      prevTodos.royalMoo !== world.todos.royalMoo ||
+      prevTodos.blastFoghorn !== world.todos.blastFoghorn ||
+      prevTodos.launchMegaShortbread !== world.todos.launchMegaShortbread ||
+      prevTodos.wearAviator !== world.todos.wearAviator ||
+      prevTodos.skyFinale !== world.todos.skyFinale ||
       (prevTodos.turnipsInPond < 3 && world.todos.turnipsInPond >= 3) ||
-      (prevTodos.pumpkinsInFountain < 3 && world.todos.pumpkinsInFountain >= 3)
+      (prevTodos.fairgoersRuffled < 4 && world.todos.fairgoersRuffled >= 4) ||
+      (prevTodos.touristsFooled < 3 && world.todos.touristsFooled >= 3) ||
+      (prevTodos.corgisOnCarpet < 3 && world.todos.corgisOnCarpet >= 3) ||
+      (prevTodos.clockSheepWound < 3 && world.todos.clockSheepWound >= 3) ||
+      (prevTodos.sandbagsDropped < 3 && world.todos.sandbagsDropped >= 3)
     ) {
       soundEngine.playTaskCheck();
-      if (!prevTodos.dunkShortbread && world.todos.dunkShortbread) {
-        spawnVictoryConfetti(world, world.tin.x, world.tin.y);
-      }
-      if (!prevTodos.dunkBerryPie && world.todos.dunkBerryPie) {
-        spawnVictoryConfetti(world, world.tin.x, world.tin.y);
+      if (
+        (!prevTodos.dunkShortbread && world.todos.dunkShortbread) ||
+        (!prevTodos.dunkBerryPie && world.todos.dunkBerryPie) ||
+        (!prevTodos.dunkHaggisTrophy && world.todos.dunkHaggisTrophy) ||
+        (!prevTodos.pumpkinOnTable && world.todos.pumpkinOnTable) ||
+        (!prevTodos.launchMegaShortbread && world.todos.launchMegaShortbread)
+      ) {
+        spawnVictoryConfetti(world, world.cow.x, world.cow.y);
       }
     }
   }
@@ -1242,6 +1767,24 @@ function updateCow(
       crashBandstand(world);
     }
     [cow.x, cow.y] = pushOutOfTrunk(cow.x, cow.y, bs.x, bs.y, 82);
+  }
+
+  // Levels 3, 4, 5 Interactive Centerpiece Gadget + Costume Station Pickup!
+  if (world.level >= 3) {
+    const g = world.gadget;
+    const dG = dist(cow.x, cow.y, g.x, g.y);
+    if (dG < 118 && cow.chargeTimer > 0) {
+      activateLevelGadget(world);
+    }
+    [cow.x, cow.y] = pushOutOfTrunk(cow.x, cow.y, g.x, g.y, 68);
+
+    // Costume Station pickup (walk close or bonk/moo near!)
+    if (!g.costumeTaken && world.started) {
+      const dCost = dist(cow.x, cow.y, g.costumeX, g.costumeY);
+      if (dCost < 78) {
+        equipLevelDisguise(world);
+      }
+    }
   }
 
   for (const t of world.trees) {
@@ -1364,9 +1907,13 @@ function updateCow(
     nearestHide.wobble = 0.85;
     soundEngine.playCowmouflage();
     const palette =
-      nearestHide.kind === 'hay'
+      nearestHide.kind === 'hay' || nearestHide.kind === 'rope'
         ? ['#e6a847', '#d4822c', '#f4d384']
-        : ['#9f6ea8', '#7c5387', '#d2a2d8'];
+        : nearestHide.kind === 'topiary'
+          ? ['#3f7842', '#64a35c', '#f4d274']
+          : nearestHide.kind === 'cloud'
+            ? ['#ffffff', '#e6f2fa', '#cde3f5']
+            : ['#9f6ea8', '#7c5387', '#d2a2d8'];
     spawnWoolBurst(world, cow.x, cow.y, 7, palette, 0.55);
     if (!world.todos.cowmouflage) {
       world.todos.cowmouflage = true;
@@ -1462,9 +2009,8 @@ function knockFarmerCapOff(world: WorldState, impulseAngle: number, annoyFarmer:
 
   if (world.level === 1 && !world.todos.knockCap) {
     world.todos.knockCap = true;
-  }
-  if (world.level === 2 && !world.todos.knockJudgeHat) {
-    world.todos.knockJudgeHat = true;
+  } else if (world.level === 4 && !world.todos.knockLadyWig) {
+    world.todos.knockLadyWig = true;
   }
 
   if (
@@ -1477,10 +2023,144 @@ function knockFarmerCapOff(world: WorldState, impulseAngle: number, annoyFarmer:
     farmer.annoyedTimer = 3.2;
     farmer.mode = 'FIX_CAP';
     farmer.fixTimer = 0;
-    farmer.calloutText = world.level === 2 ? 'MY TOQUE!!' : 'MY CAP!!';
+    farmer.calloutText =
+      world.level === 2
+        ? 'MY TOQUE!! KEEP IT DRY!!'
+        : world.level === 3
+          ? 'ME CAPTAIN HAT!!'
+          : world.level === 4
+            ? 'MY POWDERED WIG!!'
+            : world.level === 5
+              ? 'MY FLIGHT GOGGLES!!'
+              : 'MY CAP!!';
     farmer.calloutTimer = 1.9;
     soundEngine.playAnnoyedGrumble();
     spawnSweatDrops(world, farmer.x, farmer.y, 5);
+  }
+}
+
+function activateLevelGadget(world: WorldState): void {
+  const g = world.gadget;
+  if (g.wobble > 0.65) return;
+  g.wobble = 1.0;
+  g.activated = true;
+  world.screenShake = Math.max(world.screenShake, 11);
+
+  if (world.level === 3) {
+    // Topple the Highland Games Caber Log!
+    soundEngine.playCaberCrash();
+    spawnWoolBurst(world, g.x, g.y, 16, ['#7d4b2d', '#b6342c', '#f4d274', '#2c5c43'], 1.15);
+    world.todos.toppleCaber = true;
+    if (world.farmer.mode === 'PATROL') {
+      world.farmer.annoyedTimer = 2.6;
+      world.farmer.calloutText = 'TIMBERRR!! ME CABER!!';
+      world.farmer.calloutTimer = 2.3;
+      spawnSweatDrops(world, world.farmer.x, world.farmer.y, 5);
+    }
+    for (const v of world.villagers) {
+      if (v.role === 'piper' || v.role === 'tourist') {
+        v.panicTimer = 2.8;
+        v.jumpZ = 2;
+        v.jumpVz = 225;
+        v.calloutText = v.role === 'piper' ? 'OCH! WATCH THE LOG!' : 'WHAT A PHOTO!!';
+        v.calloutTimer = 2.3;
+      }
+    }
+  } else if (world.level === 4) {
+    // Ring the Castle Brass Dinner Gong — Royal Corgis erupt into zoomies!
+    soundEngine.playGong();
+    soundEngine.playCorgiBark();
+    spawnWoolBurst(world, g.x, g.y, 16, ['#f8d568', '#8d1f32', '#fff8eb'], 1.15);
+    world.todos.ringGong = true;
+    if (world.farmer.mode === 'PATROL') {
+      world.farmer.annoyedTimer = 2.6;
+      world.farmer.calloutText = 'WHO RANG THE TEA GONG?!';
+      world.farmer.calloutTimer = 2.4;
+      spawnSweatDrops(world, world.farmer.x, world.farmer.y, 5);
+    }
+    for (const v of world.villagers) {
+      if (v.role === 'corgi') {
+        if (!v.onRedCarpet) {
+          v.followingCow = true;
+          v.calloutText = 'YAP!! LEAD US TO THE CARPET!!';
+        } else {
+          v.calloutText = 'YAP!! DINNER TIME!!';
+        }
+        v.cheerTimer = 1.6;
+        v.jumpZ = 2;
+        v.jumpVz = 240;
+        v.calloutTimer = 3.0;
+      } else if (v.role === 'guard') {
+        v.panicTimer = 2.8;
+        v.calloutText = 'CORGIS ON THE LOOSE!!';
+        v.calloutTimer = 2.4;
+      }
+    }
+  } else if (world.level === 5) {
+    // Blast the Giant Brass Airship Foghorn!
+    soundEngine.playFoghorn();
+    g.deckTiltVel = 0.85;
+    spawnWoolBurst(world, g.x, g.y, 18, ['#ffffff', '#f8d568', '#b6342c', '#9fd3f0'], 1.2);
+    world.todos.blastFoghorn = true;
+    if (world.farmer.mode === 'PATROL') {
+      world.farmer.annoyedTimer = 2.8;
+      world.farmer.jumpZ = 2;
+      world.farmer.jumpVz = 240;
+      world.farmer.calloutText = 'MY EARDRUMS!! BLAST IT!';
+      world.farmer.calloutTimer = 2.5;
+      spawnSweatDrops(world, world.farmer.x, world.farmer.y, 6);
+    }
+    for (const v of world.villagers) {
+      v.jumpZ = 2;
+      v.jumpVz = 235;
+      if (v.role === 'clocksheep') {
+        v.cheerTimer = 3.0;
+        v.calloutText = 'BEEP-BAAA!!';
+        v.calloutTimer = 2.4;
+      } else {
+        v.panicTimer = 3.0;
+        v.calloutText = v.role === 'kid' ? 'TOOT TOOOOT!!' : 'HOLD YOUR HATS!!';
+        v.calloutTimer = 2.4;
+      }
+    }
+  }
+}
+
+function windClockworkSheep(world: WorldState, v: VillagerState): void {
+  if (v.woundUp) return;
+  v.woundUp = true;
+  v.cheerTimer = 4.0;
+  v.jumpZ = 2;
+  v.jumpVz = 225;
+  v.calloutText = 'TURBO BAAA!!';
+  v.calloutTimer = 2.6;
+  world.screenShake = Math.max(world.screenShake, 5);
+  soundEngine.playClockworkWind();
+  spawnWoolBurst(world, v.x, v.y, 12, ['#f8d568', '#ffffff', '#c78c36'], 0.9);
+  world.todos.clockSheepWound = world.villagers.filter(
+    (u) => u.role === 'clocksheep' && u.woundUp
+  ).length;
+}
+
+function equipLevelDisguise(world: WorldState): void {
+  const g = world.gadget;
+  if (g.costumeTaken) return;
+  g.costumeTaken = true;
+  world.screenShake = Math.max(world.screenShake, 5);
+  soundEngine.playDressUp();
+
+  if (world.level === 3) {
+    world.cow.disguise = 'nessie';
+    world.todos.wearNessie = true;
+    spawnWoolBurst(world, world.cow.x, world.cow.y, 16, ['#2f8f72', '#f8d568', '#d97836'], 0.95);
+  } else if (world.level === 4) {
+    world.cow.disguise = 'royal';
+    world.todos.wearRoyal = true;
+    spawnWoolBurst(world, world.cow.x, world.cow.y, 16, ['#8d1f32', '#f8d568', '#ffffff'], 0.95);
+  } else if (world.level === 5) {
+    world.cow.disguise = 'aviator';
+    world.todos.wearAviator = true;
+    spawnWoolBurst(world, world.cow.x, world.cow.y, 16, ['#7d4b2d', '#ffffff', '#f8d568'], 0.95);
   }
 }
 
@@ -1526,6 +2206,7 @@ function equipMissusDisguise(world: WorldState): void {
   cl.dressHanging = false;
   cl.sway = 1.2;
   world.cow.disguisedAsMissus = true;
+  world.cow.disguise = 'missus';
   world.todos.wearDisguise = true;
   world.screenShake = Math.max(world.screenShake, 5);
   soundEngine.playDressUp();
@@ -1605,6 +2286,64 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
     if (dist(cow.x, cow.y, world.bandstand.x, world.bandstand.y) < 155) {
       crashBandstand(world);
     }
+  } else if (world.level >= 3) {
+    const g = world.gadget;
+    if (dist(cow.x, cow.y, g.x, g.y) < 155) {
+      activateLevelGadget(world);
+    }
+    // Check Disguise Finale Moo on the Level 3/4/5 Finale Stage!
+    const dFin = dist(cow.x, cow.y, g.finaleX, g.finaleY);
+    if (dFin < 145 && !g.finalePerformed) {
+      if (world.level === 3 && cow.disguise === 'nessie') {
+        g.finalePerformed = true;
+        world.todos.nessieHoax = true;
+        spawnVictoryConfetti(world, cow.x, cow.y);
+        for (const v of world.villagers) {
+          v.cheerTimer = 4.0;
+          v.jumpZ = 2;
+          v.jumpVz = 230;
+          v.calloutText = v.role === 'tourist' ? 'IT’S NESSIE!! SNAP A PIC!!' : 'THE LOCH MONSTER!!';
+          v.calloutTimer = 3.4;
+        }
+        farmer.calloutText = 'BLIMEY! NESSIE IS REAL?!';
+        farmer.calloutTimer = 3.2;
+      } else if (world.level === 4 && cow.disguise === 'royal') {
+        g.finalePerformed = true;
+        world.todos.royalMoo = true;
+        spawnVictoryConfetti(world, cow.x, cow.y);
+        for (const v of world.villagers) {
+          v.cheerTimer = 4.0;
+          v.jumpZ = 2;
+          v.jumpVz = 220;
+          v.calloutText =
+            v.role === 'corgi'
+              ? 'YAP! HAIL QUEEN COO!'
+              : v.role === 'guard'
+                ? 'LONG LIVE HER MOO-JESTY!'
+                : 'SO REGAL!!';
+          v.calloutTimer = 3.4;
+        }
+        farmer.calloutText = 'YOUR... YOUR FLUFFY MAJESTY?!';
+        farmer.calloutTimer = 3.2;
+      } else if (world.level === 5 && cow.disguise === 'aviator') {
+        g.finalePerformed = true;
+        world.todos.skyFinale = true;
+        g.deckTiltVel = -0.65;
+        spawnVictoryConfetti(world, cow.x, cow.y);
+        for (const v of world.villagers) {
+          v.cheerTimer = 4.5;
+          v.jumpZ = 2;
+          v.jumpVz = 240;
+          v.calloutText =
+            v.role === 'clocksheep'
+              ? 'BAAA-RILLIANT FLIGHT!!'
+              : 'THE COW JUMPED THE MOON!!';
+          v.calloutTimer = 3.6;
+        }
+        farmer.calloutText = 'IMPOSSIBLE! AERODYNAMIC COO!!';
+        farmer.calloutTimer = 3.4;
+      }
+    }
   }
 
   // Gentle controlled Moo-nudge on nearby loose props
@@ -1620,7 +2359,7 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
       soundEngine.playTinBounce(0.85);
     }
   }
-  if (!world.cap.wornByFarmer) {
+  if (!world.cap.wornByFarmer && !world.cap.inPond) {
     const dcap = dist(cow.x, cow.y, world.cap.x, world.cap.y);
     if (dcap < 98) {
       const a = Math.atan2(world.cap.y - cow.y, world.cap.x - cow.x);
@@ -1663,17 +2402,60 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
     startleFarmer(world, fromCowmouflage);
   }
 
-  // Startle or delight nearby Level 2 fairgoers!
+  // Startle, photobomb, herd, or wind up nearby Villagers / Tourists / Corgis / Clockwork Sheep!
   for (const v of world.villagers) {
     const dv = dist(cow.x, cow.y, v.x, v.y);
-    if (dv < 205) {
+    if (dv < 225) {
       v.jumpZ = Math.max(v.jumpZ, 2);
       v.jumpVz = Math.max(v.jumpVz, 200);
-      if (v.role === 'kid') {
+
+      // Level 2: Ruffle 4 bustling Fairgoers with a Moo!
+      if (world.level === 2 && !v.ruffled) {
+        v.ruffled = true;
+        world.todos.fairgoersRuffled = world.villagers.filter((u) => u.ruffled).length;
+      }
+
+      if (v.role === 'tourist' && world.level === 3) {
+        if (cow.disguise === 'nessie') {
+          v.fooledByNessie = true;
+          v.cheerTimer = 3.2;
+          v.calloutText = "IT'S NESSIE!! SNAP A PIC!!";
+          v.calloutTimer = 2.8;
+          soundEngine.playCameraSnap();
+          spawnWoolBurst(world, v.x, v.y, 12, ['#ffffff', '#fff7d6', '#9fd3f0'], 0.95);
+          world.todos.touristsFooled = world.villagers.filter(
+            (u) => u.role === 'tourist' && u.fooledByNessie
+          ).length;
+        } else {
+          v.panicTimer = 1.6;
+          v.calloutText = "Cute cow... where's Nessie?";
+          v.calloutTimer = 2.5;
+          soundEngine.playVillagerGasp(false);
+        }
+      } else if (v.role === 'kid') {
         v.cheerTimer = 2.5;
         v.calloutText = 'A FLUFFY COO!!';
         v.calloutTimer = 2.2;
         soundEngine.playVillagerGasp(true);
+      } else if (v.role === 'corgi') {
+        if (!v.onRedCarpet) {
+          v.followingCow = true;
+          v.calloutText = 'YAP! FOLLOWING YOU!';
+        } else {
+          v.calloutText = 'YAP YAP!!';
+        }
+        v.cheerTimer = 1.6;
+        v.calloutTimer = 2.2;
+        soundEngine.playCorgiBark();
+      } else if (v.role === 'clocksheep') {
+        if (!v.woundUp) {
+          windClockworkSheep(world, v);
+        } else {
+          v.cheerTimer = 2.4;
+          v.calloutText = 'WHIRR-BAAA!';
+          v.calloutTimer = 2.0;
+          soundEngine.playClockworkWind();
+        }
       } else {
         v.panicTimer = 2.6;
         v.calloutText =
@@ -1683,12 +2465,15 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
               ? 'JUDGE!! A LOOSE COO!'
               : v.role === 'elder'
                 ? 'BLESS ME KILT!'
-                : 'GOODNESS GRACIOUS!';
+                : v.role === 'guard'
+                  ? cow.disguise === 'royal'
+                    ? 'SALUTE, YOUR MOO-JESTY!'
+                    : 'HALT, FLUFFY BEAST!'
+                  : 'GOODNESS GRACIOUS!';
         v.calloutTimer = 2.3;
         soundEngine.playVillagerGasp(false);
         spawnSweatDrops(world, v.x, v.y, 4);
 
-        // Baker alerts the Judge if Angus Moos right in her market stall!
         if (v.role === 'baker' && farmer.mode === 'PATROL' && !cow.cowmouflaged) {
           farmer.mode = 'SHOO';
           farmer.modeTimer = 3.4;
@@ -1714,6 +2499,12 @@ function startleFarmer(world: WorldState, ambushBonus: boolean): void {
   farmer.calloutTimer = 1.4;
   world.screenShake = 9;
   world.startledFarmerOnce = true;
+
+  if (world.level === 3 && ambushBonus && !world.todos.ambushCaptain) {
+    world.todos.ambushCaptain = true;
+    farmer.calloutText = 'BLIMEY! AMBUSHED BY A BUSH?!';
+    farmer.calloutTimer = 2.4;
+  }
 
   soundEngine.playStartleGrunt();
   spawnSweatDrops(world, farmer.x, farmer.y, 8);
@@ -1761,7 +2552,11 @@ function canFarmerSeeCow(world: WorldState): boolean {
   return Math.abs(diff) < 0.72;
 }
 
-function handleCowCaught(world: WorldState, callbacks: StepCallbacks): void {
+function handleCowCaught(
+  world: WorldState,
+  callbacks: StepCallbacks,
+  customReason?: string
+): void {
   const cow = world.cow;
   const farmer = world.farmer;
 
@@ -1781,45 +2576,79 @@ function handleCowCaught(world: WorldState, callbacks: StepCallbacks): void {
     world.tin.vx = 0;
     world.tin.vy = 0;
     world.tin.vz = 0;
-    reclaimed.push(world.level === 2 ? 'Prize Pie reclaimed' : 'Shortbread reclaimed');
+    reclaimed.push(
+      world.level === 2
+        ? 'Prize Pie reclaimed'
+        : world.level === 3
+          ? 'Haggis Trophy reclaimed'
+          : world.level === 4
+            ? 'Royal Tea reclaimed'
+            : world.level === 5
+              ? 'Mega Shortbread reclaimed'
+              : 'Shortbread reclaimed'
+    );
   }
-  if (!farmer.hasCap) {
+  if (!farmer.hasCap && !world.cap.inPond) {
     farmer.hasCap = true;
     world.cap.wornByFarmer = true;
     world.cap.vx = 0;
     world.cap.vy = 0;
     world.cap.vz = 0;
-    reclaimed.push(world.level === 2 ? 'Toque snatched back' : 'Cap snatched back');
+    reclaimed.push(
+      world.level === 2
+        ? 'Toque snatched back'
+        : world.level === 3
+          ? 'Captain Hat reclaimed'
+          : world.level === 4
+            ? 'Powdered Wig reclaimed'
+            : world.level === 5
+              ? 'Goggles reclaimed'
+              : 'Cap snatched back'
+    );
   }
 
-  // Nudge one loose un-dunked veggie closest to the pond back toward the garden/market!
-  let closestVeggie: VeggieProp | null = null;
-  let closestDist = 9999;
-  for (const v of world.veggies) {
-    if (v.inPond) continue;
-    const d = dist(v.x, v.y, world.pond.x, world.pond.y);
-    if (d < closestDist && d < 620) {
-      closestDist = d;
-      closestVeggie = v;
+  // On Levels 1 & 5, nudge one loose un-dunked prop closest to target back toward its spawn patch!
+  if (world.level === 1 || world.level === 5) {
+    let closestVeggie: VeggieProp | null = null;
+    let closestDist = 9999;
+    for (const v of world.veggies) {
+      if (v.inPond) continue;
+      const d = dist(v.x, v.y, world.pond.x, world.pond.y);
+      if (d < closestDist && d < 620) {
+        closestDist = d;
+        closestVeggie = v;
+      }
+    }
+    if (closestVeggie) {
+      closestVeggie.x = world.garden.x + world.garden.w * 0.5 + (Math.random() - 0.5) * 90;
+      closestVeggie.y = world.garden.y + world.garden.h * 0.5 + (Math.random() - 0.5) * 60;
+      closestVeggie.vx = 0;
+      closestVeggie.vy = 0;
+      closestVeggie.z = 0;
+      closestVeggie.vz = 0;
     }
   }
-  if (closestVeggie) {
-    closestVeggie.x = world.garden.x + world.garden.w * 0.5 + (Math.random() - 0.5) * 90;
-    closestVeggie.y = world.garden.y + world.garden.h * 0.5 + (Math.random() - 0.5) * 60;
-    closestVeggie.vx = 0;
-    closestVeggie.vy = 0;
-    closestVeggie.z = 0;
-    closestVeggie.vz = 0;
-  }
 
-  // Boot Angus back to the yard / fair entrance corner!
+  // Respawn Angus at each level's bespoke entrance!
   if (world.level === 1) {
     cow.x = 340;
     cow.y = 565;
     cow.yaw = 0;
+  } else if (world.level === 2) {
+    cow.x = 1050;
+    cow.y = 1140;
+    cow.yaw = -Math.PI * 0.5;
+  } else if (world.level === 3) {
+    cow.x = 310;
+    cow.y = 690;
+    cow.yaw = 0;
+  } else if (world.level === 4) {
+    cow.x = 1050;
+    cow.y = 1175;
+    cow.yaw = -Math.PI * 0.5;
   } else {
-    cow.x = 270;
-    cow.y = 660;
+    cow.x = 515;
+    cow.y = 700;
     cow.yaw = 0;
   }
   cow.vx = 0;
@@ -1829,17 +2658,33 @@ function handleCowCaught(world: WorldState, callbacks: StepCallbacks): void {
   cow.shooPushTimer = 0.72;
   spawnWoolBurst(world, cow.x, cow.y, 10, ['#f4ebd8', '#dce2c0', '#d97836'], 0.85);
 
+  const hideTip =
+    world.level === 3
+      ? 'Use Cowmouflage in rope coils or heather!'
+      : world.level === 4
+        ? 'Pose still on a Royal Topiary Plinth or wear the Crown!'
+        : world.level === 5
+          ? 'Hide still inside a fluffy Wool Cloud!'
+          : 'Use Cowmouflage in hay or heather.';
+
   const reason =
-    reclaimed.length > 0
-      ? `Shooed to the gate · ${reclaimed[0]}!`
-      : 'Shooed back to the corner! Use Cowmouflage in hay or heather.';
+    customReason ??
+    (reclaimed.length > 0 ? `Shooed to the entrance · ${reclaimed[0]}!` : `Shooed back! ${hideTip}`);
   world.caughtReason = reason;
 
   farmer.mode = 'PATROL';
   farmer.modeTimer = 0;
   farmer.annoyedTimer = 2.4;
   farmer.calloutText =
-    world.level === 2 ? 'CAUGHT YE! OUT TO THE GATE!' : 'BUSTED! BACK TO THE CORNER!';
+    world.level === 2
+      ? 'CAUGHT YE! OUT TO THE GATE!'
+      : world.level === 3
+        ? 'OFF MY PIER, STOWAWAY!'
+        : world.level === 4
+          ? 'GUARDS! REMOVE THIS BOVINE!'
+          : world.level === 5
+            ? 'BACK TO CARGO HOLD, COO!'
+            : 'BUSTED! BACK TO THE CORNER!';
   farmer.calloutTimer = 2.8;
 
   callbacks.onCaught?.(reason, world.caughtCount);
@@ -1913,14 +2758,22 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     return;
   }
 
-  // Only enter DISMAY if NOT retreating home for the Level 1 finale
+  // Only enter DISMAY if NOT retreating home for the Level 1 finale (and not Level 4 where tea dunking isn't a goal)
   if (
+    world.level !== 4 &&
     world.tin.inPond &&
     farmer.mode !== 'DISMAY' &&
     farmer.mode !== 'RETREAT_HOME'
   ) {
     farmer.mode = 'DISMAY';
-    farmer.calloutText = world.level === 2 ? 'MY PRIZE PIE!!' : 'MY SHORTBREAD!';
+    farmer.calloutText =
+      world.level === 2
+        ? 'MY PRIZE PIE!!'
+        : world.level === 3
+          ? 'ME GOLDEN HAGGIS!!'
+          : world.level === 5
+            ? 'MY MEGA SHORTBREAD!!'
+            : 'MY SHORTBREAD!';
     farmer.calloutTimer = 4.5;
     farmer.annoyedTimer = 4.5;
     spawnSweatDrops(world, farmer.x, farmer.y, 7);
@@ -1965,7 +2818,25 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       farmer.lookAngle = Math.atan2(dy, dx);
     }
 
-    if (!farmer.hasCap && dist(farmer.x, farmer.y, world.cap.x, world.cap.y) < 560) {
+    // Level 4 Statue Stealth: fool Lady McFluff by freezing on a Royal Topiary Plinth!
+    if (
+      world.level === 4 &&
+      cow.cowmouflaged &&
+      cow.hideKind === 'topiary' &&
+      !world.todos.fooledGuardAsStatue &&
+      dist(farmer.x, farmer.y, cow.x, cow.y) < 250
+    ) {
+      world.todos.fooledGuardAsStatue = true;
+      farmer.calloutText = 'Exquisite topiary shrub!';
+      farmer.calloutTimer = 2.8;
+      spawnWoolBurst(world, cow.x, cow.y, 10, ['#f8d568', '#64a35c', '#ffffff'], 0.8);
+    }
+
+    if (
+      !farmer.hasCap &&
+      !world.cap.inPond &&
+      dist(farmer.x, farmer.y, world.cap.x, world.cap.y) < 560
+    ) {
       farmer.mode = 'FIX_CAP';
       farmer.annoyedTimer = 2.6;
       farmer.calloutText = world.level === 2 ? 'MY TOQUE!!' : 'MY CAP!!';
@@ -1992,8 +2863,12 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       spawnSweatDrops(world, farmer.x, farmer.y, 4);
     }
   } else if (farmer.mode === 'FIX_CAP') {
-    if (farmer.hasCap) {
+    if (farmer.hasCap || world.cap.inPond) {
       farmer.mode = 'PATROL';
+      if (world.cap.inPond) {
+        farmer.calloutText = 'ME SOGGY TOQUE!!';
+        farmer.calloutTimer = 2.2;
+      }
     } else {
       const dx = world.cap.x - farmer.x;
       const dy = world.cap.y - farmer.y;
@@ -2135,7 +3010,11 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       farmer.lookAngle = Math.atan2(dy, dx);
     }
 
-    if (!farmer.hasCap && dist(farmer.x, farmer.y, world.cap.x, world.cap.y) < 38) {
+    if (
+      !farmer.hasCap &&
+      !world.cap.inPond &&
+      dist(farmer.x, farmer.y, world.cap.x, world.cap.y) < 38
+    ) {
       farmer.hasCap = true;
       world.cap.wornByFarmer = true;
       soundEngine.playCapBoop();
@@ -2150,8 +3029,14 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       soundEngine.playTinBounce(0.5);
     }
   } else if (farmer.mode === 'DISMAY') {
-    const shoreX = world.level === 1 ? world.pond.dock.x + 56 : world.pond.x - world.pond.rx - 44;
-    const shoreY = world.level === 1 ? world.pond.dock.y + 36 : world.pond.y;
+    const shoreX =
+      world.level === 1 || world.level === 3 || world.level === 4
+        ? world.pond.dock.x + 56
+        : world.pond.x - world.pond.rx - 44;
+    const shoreY =
+      world.level === 1 || world.level === 3 || world.level === 4
+        ? world.pond.dock.y + 36
+        : world.pond.y;
     const dx = shoreX - farmer.x;
     const dy = shoreY - farmer.y;
     const d = Math.hypot(dx, dy);
@@ -2180,6 +3065,8 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
   [farmer.x, farmer.y] = pushOutOfPond(farmer.x, farmer.y, world.pond, 16);
   if (world.level === 2) {
     [farmer.x, farmer.y] = pushOutOfTrunk(farmer.x, farmer.y, world.bandstand.x, world.bandstand.y, 86);
+  } else if (world.level >= 3) {
+    [farmer.x, farmer.y] = pushOutOfTrunk(farmer.x, farmer.y, world.gadget.x, world.gadget.y, 72);
   }
 
   for (const t of world.trees) {
@@ -2213,7 +3100,11 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
   }
 }
 
-function updateVillagers(world: WorldState, dt: number): void {
+function updateVillagers(
+  world: WorldState,
+  dt: number,
+  callbacks: StepCallbacks
+): void {
   const cow = world.cow;
   const judge = world.farmer;
 
@@ -2237,21 +3128,153 @@ function updateVillagers(world: WorldState, dt: number): void {
     let targetVy = 0;
     const dCow = dist(v.x, v.y, cow.x, cow.y);
 
+    // Level 5: Charging into a Clockwork Sheep overwinds its brass key!
+    if (
+      world.level === 5 &&
+      v.role === 'clocksheep' &&
+      !v.woundUp &&
+      dCow < 66 &&
+      cow.chargeTimer > 0
+    ) {
+      windClockworkSheep(world, v);
+    }
+
     if (v.panicTimer > 0) {
       const away = Math.atan2(v.y - cow.y, v.x - cow.x);
       const wiggle = Math.sin(world.time * 7 + v.homeX) * 0.65;
       const spd = 118;
       targetVx = Math.cos(away + wiggle) * spd;
       targetVy = Math.sin(away + wiggle) * spd;
+    } else if (v.role === 'clocksheep' && v.woundUp) {
+      // Turbo-wound Clockwork Sheep zoom in wild orbits around the Center Sky Hatch!
+      const orbitIdx = v.homeX < 900 ? 0 : v.homeX > 1200 ? 1 : 2;
+      const orbitR = 265 + orbitIdx * 48;
+      const orbitAngle = world.time * (1.35 + orbitIdx * 0.25) + orbitIdx * 2.1;
+      const goalX = world.pond.x + Math.cos(orbitAngle) * orbitR;
+      const goalY = world.pond.y + Math.sin(orbitAngle) * orbitR * 0.88;
+      const dx = goalX - v.x;
+      const dy = goalY - v.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 6) {
+        targetVx = (dx / d) * 205;
+        targetVy = (dy / d) * 205;
+      }
+      if (v.jumpZ <= 0.1 && Math.random() < dt * 2.4) {
+        v.jumpVz = 140;
+      }
+      // Playfully bump Prof. Woolsworth if zooming right past!
+      if (dist(v.x, v.y, judge.x, judge.y) < 62 && v.alertCooldown <= 0) {
+        v.alertCooldown = 3.5;
+        v.calloutText = 'BEEP-BAAA!!';
+        v.calloutTimer = 1.6;
+        judge.jumpZ = Math.max(judge.jumpZ, 2);
+        judge.jumpVz = Math.max(judge.jumpVz, 160);
+        spawnWoolBurst(world, v.x, v.y, 6, ['#f8d568', '#ffffff'], 0.7);
+      }
+    } else if (v.role === 'corgi' && v.onRedCarpet) {
+      // Corgi happily prances on the Royal Red Carpet!
+      const carpetHomeX = 1050 + (v.homeX < 900 ? -68 : v.homeX > 1200 ? 68 : 0);
+      const carpetHomeY = 540 + (v.homeY > 750 ? 95 : 0);
+      const dx = carpetHomeX - v.x;
+      const dy = carpetHomeY - v.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 48) {
+        targetVx = (dx / d) * 110;
+        targetVy = (dy / d) * 110;
+      } else {
+        const prance = world.time * 3.8 + v.homeX * 0.02;
+        targetVx = Math.cos(prance) * 42;
+        targetVy = Math.sin(prance) * 42;
+      }
+      if (v.jumpZ <= 0.1 && Math.random() < dt * 2.2) {
+        v.jumpVz = 135;
+      }
+    } else if (v.role === 'corgi' && v.followingCow) {
+      // Herded Corgi trots happily behind Angus toward the Red Carpet!
+      if (dCow > 68) {
+        const dx = cow.x - v.x;
+        const dy = cow.y - v.y;
+        targetVx = (dx / dCow) * 178;
+        targetVy = (dy / dCow) * 178;
+      }
+      if (v.jumpZ <= 0.1 && Math.random() < dt * 2.8) {
+        v.jumpVz = 130;
+      }
+      // Check arrival on the Center Red Carpet Throne Room!
+      if (Math.abs(v.x - 1050) < 145 && v.y > 390 && v.y < 775) {
+        v.onRedCarpet = true;
+        v.followingCow = false;
+        v.cheerTimer = 4.2;
+        v.jumpZ = 2;
+        v.jumpVz = 215;
+        v.calloutText = 'YAP! ROYAL CARPET CLAIMED!';
+        v.calloutTimer = 2.8;
+        soundEngine.playCorgiBark();
+        spawnWoolBurst(world, v.x, v.y, 10, ['#f8d568', '#8d1f32', '#ffffff'], 0.85);
+        world.todos.corgisOnCarpet = world.villagers.filter(
+          (u) => u.role === 'corgi' && u.onRedCarpet
+        ).length;
+      }
+    } else if (v.role === 'guard' && world.level === 4) {
+      // Level 4 Royal Bearskin Guard marches back & forth along patrol route with a live vision cone!
+      const goalX = v.patrolReturning ? v.homeX : (v.patrolTargetX ?? v.homeX);
+      const goalY = v.patrolReturning ? v.homeY : (v.patrolTargetY ?? v.homeY);
+      const dx = goalX - v.x;
+      const dy = goalY - v.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 20) {
+        v.patrolReturning = !v.patrolReturning;
+      } else {
+        targetVx = (dx / d) * 76;
+        targetVy = (dy / d) * 76;
+      }
+
+      // Topiary Statue Stealth check!
+      if (
+        cow.cowmouflaged &&
+        cow.hideKind === 'topiary' &&
+        dCow < 250 &&
+        !world.todos.fooledGuardAsStatue
+      ) {
+        world.todos.fooledGuardAsStatue = true;
+        v.calloutText = 'Exquisite topiary shrub!';
+        v.calloutTimer = 2.8;
+        spawnWoolBurst(world, cow.x, cow.y, 10, ['#f8d568', '#64a35c', '#ffffff'], 0.8);
+      } else if (cow.disguise === 'royal' && dCow < 155 && v.alertCooldown <= 0) {
+        v.alertCooldown = 5.0;
+        v.calloutText = 'At ease, Your Moo-jesty!';
+        v.calloutTimer = 2.4;
+      } else if (
+        world.started &&
+        !world.victory &&
+        !cow.cowmouflaged &&
+        cow.disguise !== 'royal' &&
+        world.caughtTimer <= 0 &&
+        dCow < 172
+      ) {
+        // Live Vision Cone spotting check!
+        const angleToCow = Math.atan2(cow.y - v.y, cow.x - v.x);
+        let diff = angleToCow - v.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) < 0.65) {
+          v.calloutText = 'HALT! INTRUDER!';
+          v.calloutTimer = 2.4;
+          soundEngine.playShoo();
+          handleCowCaught(
+            world,
+            callbacks,
+            'Spotted by Royal Guard! Pose still on a Topiary Plinth or wear the Crown!'
+          );
+        }
+      }
     } else if (v.cheerTimer > 0) {
-      // Hop in place excitedly facing Angus
       const toCow = Math.atan2(cow.y - v.y, cow.x - v.x);
       v.yaw = dampAngle(v.yaw, toCow, 10, dt);
       if (v.jumpZ <= 0.1 && Math.random() < dt * 2.5) {
         v.jumpVz = 145;
       }
     } else {
-      // Cozy strolling around their fairground post
       v.wanderTimer -= dt;
       if (v.wanderTimer <= 0) {
         v.wanderTimer = 1.6 + Math.random() * 2.4;
@@ -2262,24 +3285,37 @@ function updateVillagers(world: WorldState, dt: number): void {
           v.wanderAngle = Math.random() * Math.PI * 2;
         }
       }
-      const wanderSpeed = v.role === 'piper' ? 18 : v.role === 'kid' ? 68 : 42;
+      const wanderSpeed =
+        v.role === 'piper' || v.role === 'guard'
+          ? 20
+          : v.role === 'kid' || v.role === 'corgi'
+            ? 74
+            : v.role === 'clocksheep'
+              ? 52
+              : 42;
       if (v.wanderTimer > 0.65) {
         targetVx = Math.cos(v.wanderAngle) * wanderSpeed;
         targetVy = Math.sin(v.wanderAngle) * wanderSpeed;
       }
 
-      // Friendly or startled proximity chatter when Angus trots near
       if (dCow < 115 && v.alertCooldown <= 0 && world.started) {
         v.alertCooldown = 5.0;
         if (cow.chargeTimer > 0) {
           v.panicTimer = 2.4;
           v.jumpVz = 195;
-          v.calloutText = v.role === 'kid' ? 'WHOA! FAST COO!' : 'WATCH THE WOOL!!';
+          v.calloutText = v.role === 'kid' ? 'WHOA! FAST COO!' : v.role === 'corgi' ? 'YAP!' : 'WATCH THE WOOL!!';
           v.calloutTimer = 2.1;
           soundEngine.playVillagerGasp(v.role === 'kid');
+        } else if (v.role === 'fairgoer' && cow.cowmouflaged && cow.hideKind === 'topiary') {
+          v.calloutText = 'Exquisite topiary shrub!';
+          v.calloutTimer = 2.4;
         } else if (v.role === 'fairgoer' && cow.disguisedAsMissus && !cow.cowmouflaged) {
           v.calloutText = 'Lovely bonnet, dear!';
           v.calloutTimer = 2.3;
+        } else if (v.role === 'tourist' && cow.disguise === 'nessie') {
+          v.cheerTimer = 2.2;
+          v.calloutText = 'WAIT... IS THAT NESSIE?! MOO FOR A PIC!';
+          v.calloutTimer = 2.6;
         } else if (v.role === 'kid' && !cow.cowmouflaged) {
           v.cheerTimer = 1.8;
           v.calloutText = 'Hiya fluffy coo!';
@@ -2287,7 +3323,6 @@ function updateVillagers(world: WorldState, dt: number): void {
         } else if (v.role === 'baker' && !cow.cowmouflaged && Math.hypot(cow.vx, cow.vy) > 95) {
           v.calloutText = 'Mind me pumpkins, coo!';
           v.calloutTimer = 2.1;
-          // If Angus sprints recklessly right past the market stall, Mairi alerts the Judge!
           if (judge.mode === 'PATROL' && dist(judge.x, judge.y, cow.x, cow.y) < 420) {
             judge.mode = 'SHOO';
             judge.modeTimer = 3.2;
@@ -2299,19 +3334,18 @@ function updateVillagers(world: WorldState, dt: number): void {
       }
     }
 
-    // Gentle body separation if Angus bumps a villager
     if (dCow < 46 && dCow > 0.01) {
       const nx = (v.x - cow.x) / dCow;
       const ny = (v.y - cow.y) / dCow;
       v.x += nx * (46 - dCow) * 0.7;
       v.y += ny * (46 - dCow) * 0.7;
-      if (cow.chargeTimer > 0 && v.panicTimer <= 0.2) {
+      if (cow.chargeTimer > 0 && v.panicTimer <= 0.2 && v.role !== 'clocksheep') {
         v.panicTimer = 2.4;
         v.jumpZ = 2;
         v.jumpVz = 210;
         v.vx += nx * 160;
         v.vy += ny * 160;
-        v.calloutText = v.role === 'kid' ? 'WHEEE!' : 'OOF! WATCH IT!';
+        v.calloutText = v.role === 'kid' ? 'WHEEE!' : v.role === 'corgi' ? 'AROO!' : 'OOF! WATCH IT!';
         v.calloutTimer = 2.0;
         soundEngine.playVillagerGasp(v.role === 'kid');
         spawnWoolBurst(world, v.x, v.y, 7, ['#f4ebd8', '#e595a8', '#d97836'], 0.75);
@@ -2327,6 +3361,8 @@ function updateVillagers(world: WorldState, dt: number): void {
     [v.x, v.y] = pushOutOfPond(v.x, v.y, world.pond, 22);
     if (world.level === 2) {
       [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.bandstand.x, world.bandstand.y, 88);
+    } else if (world.level >= 3) {
+      [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.gadget.x, world.gadget.y, 72);
     }
 
     const spd = Math.hypot(v.vx, v.vy);
@@ -2440,12 +3476,17 @@ function updateTin(world: WorldState, dt: number): void {
     tin.vz = 0;
     tin.z = 4;
     world.screenShake = 10;
-    soundEngine.playSplash();
-    spawnSplash(world, tin.x, tin.y);
-    if (world.level === 1) {
-      world.todos.dunkShortbread = true;
+    if (world.level === 5) {
+      soundEngine.playDeckCreak();
+      world.gadget.deckTiltVel = 0.65;
+      spawnWoolBurst(world, tin.x, tin.y, 16, ['#ffffff', '#e6f2fa', '#f8d568'], 1.1);
+      world.todos.launchMegaShortbread = true;
     } else {
-      world.todos.dunkBerryPie = true;
+      soundEngine.playSplash();
+      spawnSplash(world, tin.x, tin.y);
+      if (world.level === 1) world.todos.dunkShortbread = true;
+      else if (world.level === 2) world.todos.dunkBerryPie = true;
+      else if (world.level === 3) world.todos.dunkHaggisTrophy = true;
     }
   }
 }
@@ -2460,6 +3501,47 @@ function updateCap(world: WorldState, dt: number): void {
     cap.y = farmer.y;
     cap.z = 54 + farmer.jumpZ;
     cap.rot = Math.sin(farmer.walkCycle * 1.3) * 0.05;
+    return;
+  }
+
+  if (cap.inPond) {
+    cap.bobPhase = (cap.bobPhase ?? 0) + dt * 3.0;
+    const dx = cap.x - world.pond.x;
+    const dy = cap.y - world.pond.y;
+    const d = Math.hypot(dx, dy);
+    if (world.level === 2) {
+      const minR = 56;
+      const maxR = world.pond.rx * 0.72;
+      if (d < minR && d > 0.01) {
+        cap.x += (dx / d) * 32 * dt;
+        cap.y += (dy / d) * 32 * dt;
+      } else if (d > maxR) {
+        cap.x -= (dx / d) * 28 * dt;
+        cap.y -= (dy / d) * 28 * dt;
+      }
+    }
+    cap.z = Math.max(0, 3 + Math.sin(cap.bobPhase) * 2.5);
+    cap.rot = Math.sin(cap.bobPhase * 0.8) * 0.24;
+    if (Math.random() < dt * 0.7) {
+      spawnParticles(world, [
+        {
+          kind: 'ripple',
+          x: cap.x,
+          y: cap.y,
+          z: 0,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          size: 10,
+          maxSize: 42,
+          life: 0,
+          maxLife: 0.9,
+          color: '#d9eff8',
+          rot: 0,
+          vrot: 0,
+        },
+      ]);
+    }
     return;
   }
 
@@ -2494,7 +3576,25 @@ function updateCap(world: WorldState, dt: number): void {
 
   containPropInYard(cap, 16);
   [cap.x, cap.y] = pushOutOfCottageBase(cap.x, cap.y, world.cottage, 14);
-  [cap.x, cap.y] = pushOutOfPond(cap.x, cap.y, world.pond, 4);
+
+  // Level 2 unique objective: punt the Judge's Tall Toque right into the Central Wishing Fountain!
+  if (world.level === 2) {
+    if (isInsidePondWater(cap.x, cap.y, world.pond, -4) && cap.z < 30) {
+      cap.inPond = true;
+      cap.vx = 0;
+      cap.vy = 0;
+      cap.vz = 0;
+      cap.z = 3;
+      world.todos.judgeHatInFountain = true;
+      world.screenShake = Math.max(world.screenShake, 8);
+      soundEngine.playSplash();
+      spawnSplash(world, cap.x, cap.y);
+      farmer.calloutText = 'ME TALL TOQUE!! SOGGY!!';
+      farmer.calloutTimer = 2.8;
+    }
+  } else {
+    [cap.x, cap.y] = pushOutOfPond(cap.x, cap.y, world.pond, 4);
+  }
 }
 
 function updateClothesline(world: WorldState, dt: number): void {
@@ -2637,7 +3737,16 @@ function updateVeggies(world: WorldState, dt: number): void {
   let dunkedCount = 0;
 
   for (const v of world.veggies) {
-    const isGoalVeggie = world.level === 1 ? v.kind === 'turnip' : v.kind === 'pumpkin';
+    const isGoalVeggie =
+      world.level === 1
+        ? v.kind === 'turnip'
+        : world.level === 2
+          ? v.kind === 'pumpkin'
+          : world.level === 3
+            ? v.kind === 'thermos'
+            : world.level === 4
+              ? v.kind === 'teapot'
+              : v.kind === 'sandbag';
     if (v.inPond) {
       if (isGoalVeggie) dunkedCount++;
       v.bobPhase += dt * 2.8;
@@ -2736,6 +3845,22 @@ function updateVeggies(world: WorldState, dt: number): void {
     [v.x, v.y] = pushOutOfCottageBase(v.x, v.y, world.cottage, 18);
     if (world.level === 2) {
       [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.bandstand.x, world.bandstand.y, 82);
+    } else if (world.level >= 3) {
+      [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.gadget.x, world.gadget.y, 68);
+    }
+
+    // Level 2 unique objective: Roll a Giant Pumpkin from East Market onto West Judge's Judging Carpet!
+    if (
+      world.level === 2 &&
+      v.kind === 'pumpkin' &&
+      !world.todos.pumpkinOnTable &&
+      dist(v.x, v.y, world.gadget.finaleX, world.gadget.finaleY) < 115
+    ) {
+      world.todos.pumpkinOnTable = true;
+      world.screenShake = Math.max(world.screenShake, 7);
+      spawnVictoryConfetti(world, v.x, v.y);
+      world.farmer.calloutText = 'BEST IN SHOW?! A COO ROLLED IT!!';
+      world.farmer.calloutTimer = 3.2;
     }
 
     if (isInsidePondWater(v.x, v.y, world.pond, -6) && v.z < 28) {
@@ -2746,10 +3871,16 @@ function updateVeggies(world: WorldState, dt: number): void {
       v.z = 3;
       if (isGoalVeggie) dunkedCount++;
       world.screenShake = Math.max(world.screenShake, 7);
-      soundEngine.playSplash();
-      spawnSplash(world, v.x, v.y);
 
-      // Old Hamish by the fountain reacts to pumpkin splashes!
+      if (world.level === 5) {
+        soundEngine.playDeckCreak();
+        world.gadget.deckTiltVel = (dunkedCount % 2 === 0 ? 1 : -1) * 0.72;
+        spawnWoolBurst(world, v.x, v.y, 14, ['#ffffff', '#e4f2fb', '#d4b483'], 1.0);
+      } else {
+        soundEngine.playSplash();
+        spawnSplash(world, v.x, v.y);
+      }
+
       if (world.level === 2) {
         for (const vil of world.villagers) {
           if (vil.role === 'elder') {
@@ -2761,15 +3892,30 @@ function updateVeggies(world: WorldState, dt: number): void {
             soundEngine.playVillagerGasp(false);
           }
         }
+      } else if (world.level === 3) {
+        for (const vil of world.villagers) {
+          if (vil.role === 'elder') {
+            vil.panicTimer = 2.0;
+            vil.calloutText = 'ME HOT COCOA!!';
+            vil.calloutTimer = 2.2;
+            soundEngine.playVillagerGasp(false);
+          }
+        }
+      } else if (world.level === 4) {
+        for (const vil of world.villagers) {
+          if (vil.role === 'fairgoer') {
+            vil.panicTimer = 2.0;
+            vil.calloutText = 'NOT THE GOOD CHINA!!';
+            vil.calloutTimer = 2.2;
+            soundEngine.playVillagerGasp(false);
+          }
+        }
       }
     }
   }
 
-  if (world.level === 1) {
-    world.todos.turnipsInPond = dunkedCount;
-  } else {
-    world.todos.pumpkinsInFountain = dunkedCount;
-  }
+  if (world.level === 1) world.todos.turnipsInPond = dunkedCount;
+  else if (world.level === 5) world.todos.sandbagsDropped = dunkedCount;
 }
 
 function updateParticles(world: WorldState, dt: number): void {

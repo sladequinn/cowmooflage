@@ -3,7 +3,7 @@
 // staccato bassoon, acoustic guitar, Celtic tin whistle, soft accordion, walking upright bass,
 // gentle brushed snare, and playful woodblock taps. Three seamlessly loopable tracks.
 
-export type MusicTrackId = 'menu' | 'level1' | 'level2';
+export type MusicTrackId = 'menu' | 'level1' | 'level2' | 'level3' | 'level4' | 'level5';
 
 const BPM = 112;
 const EIGHTH_SEC = 60 / BPM / 2; // ~0.26786s per eighth note
@@ -363,10 +363,282 @@ function buildLevel2Track(): TrackPattern {
   return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
 }
 
+/**
+ * TRACK 4: LEVEL 3 (Loch Woolness Pier & Highland Games) — "Loch Woolness Sea-Jig"
+ * Breezy E Dorian / G Major coastal Scottish shanty bounce with rolling bass & sea-whistle!
+ */
+function buildLevel3Track(): TrackPattern {
+  const S = 64;
+  const bass = fillAt<number>(makeEmpty(S), [
+    [0, N.E2], [2, N.B2], [4, N.E2], [6, N.G2],
+    [8, N.D2], [10, N.A2], [12, N.D2], [14, N.Fs2],
+    [16, N.E2], [18, N.G2], [20, N.B2], [22, N.G2],
+    [24, N.A2], [26, N.E2], [28, N.B2], [30, N.Fs2],
+    [32, N.G2], [34, N.D3], [36, N.G2], [38, N.B2],
+    [40, N.D2], [42, N.A2], [44, N.Fs2], [46, N.A2],
+    [48, N.C3], [50, N.G2], [52, N.D2], [54, N.A2],
+    [56, N.E2], [58, N.B2], [60, N.G2], [62, N.D2],
+  ]);
+
+  const pianoChords = fillAt<number[]>(makeEmpty(S), [
+    [2, [N.E4, N.G4, N.B4]], [6, [N.E4, N.G4, N.B4]],
+    [10, [N.D4, N.Fs4, N.A4]], [14, [N.D4, N.Fs4, N.A4]],
+    [18, [N.E4, N.G4, N.B4]], [22, [N.E4, N.G4, N.B4]],
+    [26, [N.E4, N.A4, N.Cs4]], [30, [N.D4, N.Fs4, N.B4]],
+    [34, [N.D4, N.G4, N.B4]], [38, [N.D4, N.G4, N.B4]],
+    [42, [N.D4, N.Fs4, N.A4]], [46, [N.D4, N.Fs4, N.A4]],
+    [50, [N.E4, N.G4, N.C5]], [54, [N.D4, N.Fs4, N.A4]],
+    [58, [N.E4, N.G4, N.B4]], [62, [N.D4, N.G4, N.B4]],
+  ]);
+
+  const guitarArp = fillAt<number>(makeEmpty(S), [
+    [0, N.E3], [3, N.B3], [4, N.G4], [7, N.B3],
+    [8, N.D3], [11, N.A3], [12, N.Fs4], [15, N.A3],
+    [16, N.E3], [19, N.B3], [20, N.G4], [23, N.E4],
+    [24, N.A3], [27, N.E4], [28, N.B3], [31, N.Fs4],
+    [32, N.G3], [35, N.D4], [36, N.B4], [39, N.G4],
+    [40, N.D3], [43, N.A3], [44, N.Fs4], [47, N.D4],
+    [48, N.C4], [51, N.G4], [52, N.D4], [55, N.A3],
+    [56, N.E3], [59, N.B3], [60, N.G4], [63, N.D4],
+  ]);
+
+  const whistle = fillAt<number>(makeEmpty(S), [
+    [0, N.E5], [1, N.G5], [2, N.B5], [4, N.A5], [6, N.G5],
+    [8, N.Fs5], [10, N.D5], [12, N.A5], [14, N.Fs5],
+    [16, N.E5], [18, N.G5], [20, N.B5], [22, N.D6],
+    [24, N.Cs5 + 12], [26, N.A5], [28, N.B5],
+    [32, N.G5], [34, N.B5], [36, N.D6], [38, N.B5],
+    [40, N.A5], [42, N.Fs5], [44, N.D5], [46, N.Fs5],
+    [48, N.G5], [50, N.E5], [52, N.Fs5], [54, N.D5],
+    [56, N.E5], [58, N.G5], [60, N.E5],
+  ]);
+
+  const bassoon = fillAt<number>(makeEmpty(S), [
+    [4, N.E3], [6, N.G3], [7, N.B3],
+    [12, N.A3], [14, N.Fs3],
+    [20, N.B3], [22, N.A3], [23, N.G3],
+    [28, N.Fs3], [30, N.A3], [31, N.B3],
+    [36, N.G3], [38, N.D4],
+    [44, N.Fs3], [46, N.E3], [47, N.D3],
+    [52, N.D4], [54, N.B3], [55, N.A3],
+    [58, N.G3], [60, N.Fs3], [62, N.E3],
+  ]);
+
+  const pizz = fillAt<number>(makeEmpty(S), [
+    [2, N.G4], [6, N.B4], [10, N.Fs4], [14, N.A4],
+    [18, N.B4], [22, N.G4], [26, N.A4], [30, N.Fs4],
+    [34, N.B4], [38, N.D5], [42, N.A4], [46, N.Fs4],
+    [50, N.G4], [54, N.A4], [58, N.B4], [62, N.G4],
+  ]);
+
+  const accordion = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.E4, N.B4]], [8, [N.D4, N.A4]], [16, [N.E4, N.G4]], [24, [N.E4, N.A4]],
+    [32, [N.G4, N.B4]], [40, [N.Fs4, N.A4]], [48, [N.G4, N.C5]], [56, [N.E4, N.B4]],
+  ]);
+
+  const brush = fillAt<number>(makeEmpty(S), [
+    [2, 0.55], [6, 0.6], [10, 0.55], [14, 0.6],
+    [18, 0.55], [22, 0.62], [26, 0.55], [30, 0.64],
+    [34, 0.55], [38, 0.6], [42, 0.55], [46, 0.6],
+    [50, 0.55], [54, 0.62], [58, 0.55], [62, 0.65],
+  ]);
+
+  const woodblock = fillAt<number>(makeEmpty(S), [
+    [0, 1], [3, 2], [6, 1], [11, 2], [14, 1],
+    [16, 1], [19, 2], [22, 1], [27, 2], [31, 2],
+    [32, 1], [35, 2], [38, 1], [43, 2], [46, 1],
+    [48, 1], [51, 2], [54, 1], [59, 2], [62, 2],
+  ]);
+
+  return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
+}
+
+/**
+ * TRACK 5: LEVEL 4 (Castle McFluff & Royal Tea Party) — "Minuet for a Cheeky Coo"
+ * Playful aristocratic D Major courtly pizzicato strings + cheeky tiptoe bassoon!
+ */
+function buildLevel4Track(): TrackPattern {
+  const S = 64;
+  const bass = fillAt<number>(makeEmpty(S), [
+    [0, N.D2], [4, N.A2], [6, N.Fs2],
+    [8, N.G2], [12, N.D3], [14, N.B2],
+    [16, N.A2], [20, N.E2], [22, N.Cs3],
+    [24, N.D2], [28, N.Fs2], [30, N.A2],
+    [32, N.B2], [36, N.Fs2], [38, N.D3],
+    [40, N.G2], [44, N.B2], [46, N.G2],
+    [48, N.E2], [50, N.G2], [52, N.A2], [54, N.Cs3],
+    [56, N.D2], [58, N.Fs2], [60, N.A2], [62, N.D2],
+  ]);
+
+  const pianoChords = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.D4, N.Fs4, N.A4]], [2, [N.D4, N.Fs4, N.A4]], [6, [N.D4, N.Fs4, N.A4]],
+    [8, [N.D4, N.G4, N.B4]], [10, [N.D4, N.G4, N.B4]], [14, [N.D4, N.G4, N.B4]],
+    [16, [N.Cs4, N.E4, N.A4]], [20, [N.E4, N.G4, N.A4]], [22, [N.Cs4, N.E4, N.A4]],
+    [24, [N.D4, N.Fs4, N.A4]], [28, [N.D4, N.Fs4, N.A4]],
+    [32, [N.D4, N.Fs4, N.B4]], [36, [N.D4, N.Fs4, N.B4]],
+    [40, [N.D4, N.G4, N.B4]], [44, [N.D4, N.G4, N.B4]],
+    [48, [N.E4, N.G4, N.B4]], [52, [N.Cs4, N.E4, N.A4]], [54, [N.E4, N.G4, N.A4]],
+    [56, [N.D4, N.Fs4, N.A4]], [60, [N.D4, N.Fs4, N.A4]],
+  ]);
+
+  const pizz = fillAt<number>(makeEmpty(S), [
+    [0, N.Fs5], [2, N.D5], [3, N.E5], [4, N.Fs5], [6, N.A5],
+    [8, N.B5], [10, N.G5], [12, N.D5], [14, N.G5],
+    [16, N.E5], [18, N.Cs5], [20, N.A4], [22, N.E5],
+    [24, N.Fs5], [26, N.E5], [28, N.D5],
+    [32, N.B4], [34, N.D5], [36, N.Fs5], [38, N.D5],
+    [40, N.G5], [42, N.Fs5], [44, N.E5], [46, N.D5],
+    [48, N.E5], [50, N.G5], [52, N.Fs5], [54, N.E5],
+    [56, N.D5], [58, N.Fs5], [60, N.D5],
+  ]);
+
+  const bassoon = fillAt<number>(makeEmpty(S), [
+    [1, N.D4], [4, N.A3], [5, N.B3], [6, N.Cs4],
+    [10, N.G3], [12, N.B3], [14, N.D4],
+    [18, N.A3], [20, N.G3], [22, N.E3],
+    [26, N.D3], [28, N.Fs3], [30, N.A3],
+    [34, N.B3], [36, N.A3], [38, N.Fs3],
+    [42, N.G3], [44, N.B3], [46, N.D4],
+    [50, N.E4], [52, N.Cs4], [54, N.A3],
+    [58, N.A3], [60, N.Fs3], [62, N.D3],
+  ]);
+
+  const guitarArp = fillAt<number>(makeEmpty(S), [
+    [0, N.D3], [2, N.A3], [4, N.Fs4], [6, N.A3],
+    [8, N.G3], [10, N.D4], [12, N.B4], [14, N.D4],
+    [16, N.A3], [18, N.E4], [20, N.Cs4], [22, N.E4],
+    [24, N.D3], [26, N.A3], [28, N.Fs4], [30, N.D4],
+    [32, N.B3], [34, N.Fs4], [36, N.D4], [38, N.Fs4],
+    [40, N.G3], [42, N.D4], [44, N.B4], [46, N.G4],
+    [48, N.E3], [50, N.B3], [52, N.A3], [54, N.E4],
+    [56, N.D3], [58, N.A3], [60, N.Fs4], [62, N.A3],
+  ]);
+
+  const whistle = fillAt<number>(makeEmpty(S), [
+    [12, N.B5], [14, N.A5], [16, N.G5],
+    [28, N.A5], [30, N.Fs5],
+    [44, N.B5], [46, N.A5], [48, N.G5], [52, N.E5],
+    [56, N.Fs5], [58, N.A5], [60, N.D6],
+  ]);
+
+  const accordion = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.D4, N.Fs4]], [16, [N.Cs4, N.A4]], [32, [N.B3, N.Fs4]], [48, [N.E4, N.G4]], [56, [N.D4, N.A4]],
+  ]);
+
+  const brush = fillAt<number>(makeEmpty(S), [
+    [2, 0.42], [6, 0.46], [10, 0.42], [14, 0.46],
+    [18, 0.42], [22, 0.46], [26, 0.42], [30, 0.5],
+    [34, 0.42], [38, 0.46], [42, 0.42], [46, 0.46],
+    [50, 0.42], [54, 0.46], [58, 0.42], [62, 0.5],
+  ]);
+
+  const woodblock = fillAt<number>(makeEmpty(S), [
+    [0, 2], [4, 1], [8, 2], [12, 1], [15, 2],
+    [16, 2], [20, 1], [24, 2], [28, 1], [31, 1],
+    [32, 2], [36, 1], [40, 2], [44, 1], [47, 2],
+    [48, 2], [52, 1], [56, 2], [60, 1], [62, 2],
+  ]);
+
+  return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
+}
+
+/**
+ * TRACK 6: LEVEL 5 (The Grand Tartan Airship) — "Highland Clouds & Brass"
+ * Soaring G Major / D Major sky-adventure folk anthem with sparkling tin whistle & buoyant accordion!
+ */
+function buildLevel5Track(): TrackPattern {
+  const S = 64;
+  const bass = fillAt<number>(makeEmpty(S), [
+    [0, N.G2], [2, N.D3], [4, N.B2], [6, N.D3],
+    [8, N.E2], [10, N.B2], [12, N.G2], [14, N.B2],
+    [16, N.C3], [18, N.G2], [20, N.A2], [22, N.E2],
+    [24, N.D2], [26, N.A2], [28, N.Fs2], [30, N.A2],
+    [32, N.G2], [34, N.B2], [36, N.D3], [38, N.B2],
+    [40, N.C3], [42, N.G2], [44, N.E2], [46, N.G2],
+    [48, N.A2], [50, N.E2], [52, N.D2], [54, N.Fs2],
+    [56, N.G2], [58, N.D3], [60, N.G2], [62, N.D2],
+  ]);
+
+  const pianoChords = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.D4, N.G4, N.B4]], [4, [N.D4, N.G4, N.B4]],
+    [8, [N.E4, N.G4, N.B4]], [12, [N.E4, N.G4, N.B4]],
+    [16, [N.E4, N.G4, N.C5]], [20, [N.E4, N.A4, N.C5]],
+    [24, [N.D4, N.Fs4, N.A4]], [28, [N.D4, N.Fs4, N.C5]],
+    [32, [N.D4, N.G4, N.B4]], [36, [N.D4, N.G4, N.B4]],
+    [40, [N.E4, N.G4, N.C5]], [44, [N.E4, N.G4, N.C5]],
+    [48, [N.E4, N.A4, N.C5]], [52, [N.D4, N.Fs4, N.A4]],
+    [56, [N.D4, N.G4, N.B4]], [60, [N.D4, N.G4, N.B4]],
+  ]);
+
+  const whistle = fillAt<number>(makeEmpty(S), [
+    [0, N.D5], [2, N.G5], [4, N.B5], [6, N.D6],
+    [8, N.B5], [10, N.A5], [12, N.G5], [14, N.E5],
+    [16, N.G5], [18, N.A5], [20, N.B5], [22, N.A5],
+    [24, N.A5], [26, N.Fs5], [28, N.D5],
+    [32, N.G5], [34, N.B5], [36, N.D6], [38, N.B5],
+    [40, N.C5 + 12], [42, N.B5], [44, N.A5], [46, N.G5],
+    [48, N.A5], [50, N.B5], [52, N.A5], [54, N.Fs5],
+    [56, N.G5], [58, N.B5], [60, N.D6],
+  ]);
+
+  const bassoon = fillAt<number>(makeEmpty(S), [
+    [2, N.G3], [4, N.B3], [6, N.D4],
+    [10, N.E4], [12, N.B3], [14, N.G3],
+    [18, N.C4], [20, N.A3], [22, N.E3],
+    [26, N.D4], [28, N.Cs4], [30, N.A3],
+    [34, N.B3], [36, N.D4], [38, N.G3],
+    [42, N.C4], [44, N.G3], [46, N.E3],
+    [50, N.A3], [52, N.D4], [54, N.A3],
+    [58, N.G3], [60, N.B3], [62, N.D4],
+  ]);
+
+  const guitarArp = fillAt<number>(makeEmpty(S), [
+    [0, N.G3], [1, N.D4], [2, N.B4], [4, N.G3], [5, N.D4], [6, N.B4],
+    [8, N.E3], [9, N.B3], [10, N.G4], [12, N.E3], [13, N.B3], [14, N.G4],
+    [16, N.C4], [17, N.G4], [18, N.E4], [20, N.A3], [21, N.E4], [22, N.C4],
+    [24, N.D3], [25, N.A3], [26, N.Fs4], [28, N.D3], [29, N.A3], [30, N.Fs4],
+    [32, N.G3], [33, N.D4], [34, N.B4], [36, N.G3], [37, N.D4], [38, N.B4],
+    [40, N.C4], [41, N.G4], [42, N.E4], [44, N.C4], [45, N.G4], [46, N.E4],
+    [48, N.A3], [49, N.E4], [50, N.C4], [52, N.D3], [53, N.A3], [54, N.Fs4],
+    [56, N.G3], [57, N.D4], [58, N.B4], [60, N.D4], [62, N.B4],
+  ]);
+
+  const pizz = fillAt<number>(makeEmpty(S), [
+    [2, N.B4], [6, N.D5], [10, N.G4], [14, N.B4],
+    [18, N.C5], [22, N.E5], [26, N.D5], [30, N.A4],
+    [34, N.D5], [38, N.B4], [42, N.E5], [46, N.C5],
+    [50, N.C5], [54, N.A4], [58, N.B4], [62, N.D5],
+  ]);
+
+  const accordion = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.G4, N.B4]], [8, [N.E4, N.B4]], [16, [N.G4, N.C5]], [24, [N.Fs4, N.A4]],
+    [32, [N.G4, N.D5]], [40, [N.G4, N.C5]], [48, [N.A4, N.C5]], [56, [N.G4, N.B4]],
+  ]);
+
+  const brush = fillAt<number>(makeEmpty(S), [
+    [2, 0.6], [6, 0.65], [10, 0.6], [14, 0.65],
+    [18, 0.6], [22, 0.65], [26, 0.6], [30, 0.7],
+    [34, 0.6], [38, 0.65], [42, 0.6], [46, 0.65],
+    [50, 0.6], [54, 0.65], [58, 0.6], [62, 0.7],
+  ]);
+
+  const woodblock = fillAt<number>(makeEmpty(S), [
+    [0, 1], [3, 2], [7, 2], [11, 1], [15, 2],
+    [16, 1], [19, 2], [23, 2], [27, 1], [31, 2],
+    [32, 1], [35, 2], [39, 2], [43, 1], [47, 2],
+    [48, 1], [51, 2], [55, 2], [59, 1], [61, 2], [63, 2],
+  ]);
+
+  return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
+}
+
 const TRACKS: Record<MusicTrackId, TrackPattern> = {
   menu: buildMenuTrack(),
   level1: buildLevel1Track(),
   level2: buildLevel2Track(),
+  level3: buildLevel3Track(),
+  level4: buildLevel4Track(),
+  level5: buildLevel5Track(),
 };
 
 export class FolkMusicEngine {

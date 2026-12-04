@@ -37,6 +37,32 @@ import {
   createVillagerRig,
   createWishingFountainMesh,
 } from './threeModels';
+import {
+  createAirshipBridgeMesh,
+  createAirshipFoghornRig,
+  createAviatorGogglesHatMesh,
+  createBrassGongRig,
+  createCaberArenaRig,
+  createCaptainHatMesh,
+  createCastleGatehouseMesh,
+  createCloudPuffSpotMesh,
+  createCostumeStationRig,
+  createHaggisTrophyMesh,
+  createLochBoatMesh,
+  createManicuredHedgeMesh,
+  createMegaShortbreadMesh,
+  createPowderedWigMesh,
+  createRopePileMesh,
+  createRoyalTeaTrayMesh,
+  createRoyalThroneMesh,
+  createSandbagMesh,
+  createSkyRampMesh,
+  createSkyRiggingPillarMesh,
+  createTeapotMesh,
+  createThermosMesh,
+  createTopiaryPlinthMesh,
+} from './threeModelsExtra';
+import type { CostumeStationRig, GadgetRig } from './threeModelsExtra';
 import type {
   AngusRig,
   BandstandRig,
@@ -71,8 +97,13 @@ export interface ThreeDioramaController {
   dispose: () => void;
 }
 
-const SKY_HEX_L1 = 0xe7d8bc;
-const SKY_HEX_L2 = 0xebd7b2;
+const SKY_HEX_BY_LEVEL: Record<LevelId, number> = {
+  1: 0xe7d8bc,
+  2: 0xebd7b2,
+  3: 0xc8dddd,
+  4: 0xded5e3,
+  5: 0xb5d9f2,
+};
 const SKIN_NORMAL = new THREE.Color('#f2c5a2');
 const SKIN_ANNOYED = new THREE.Color('#de5845');
 const TMP_COLOR = new THREE.Color();
@@ -244,8 +275,8 @@ export function createThreeDiorama(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY_HEX_L1);
-  scene.fog = new THREE.FogExp2(SKY_HEX_L1, 0.0115);
+  scene.background = new THREE.Color(SKY_HEX_BY_LEVEL[1]);
+  scene.fog = new THREE.FogExp2(SKY_HEX_BY_LEVEL[1], 0.0115);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
@@ -280,12 +311,15 @@ export function createThreeDiorama(
 
   const mats: FeltMaterialLibrary = createFeltMaterials(renderer);
 
-  // ── Persistent Ground, Rolling Hills & Outer Trees ────────────────────────
+  // ── Persistent Ground, Rolling Hills & Outer Trees (hidden on Level 5 Airship!) ──
+  const meadowBackdropGroup = new THREE.Group();
+  scene.add(meadowBackdropGroup);
+
   const groundGeo = new THREE.PlaneGeometry(210, 170);
   groundGeo.rotateX(-Math.PI / 2);
   const ground = new THREE.Mesh(groundGeo, mats.meadow);
   ground.receiveShadow = true;
-  scene.add(ground);
+  meadowBackdropGroup.add(ground);
 
   const hillGeo = new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
   const hillSpecs: [number, number, number, number, number][] = [
@@ -304,7 +338,7 @@ export function createThreeDiorama(
     hill.position.set(hx, -0.3, hz);
     hill.scale.set(sx, sy, sz);
     hill.receiveShadow = true;
-    scene.add(hill);
+    meadowBackdropGroup.add(hill);
   }
 
   const outerTrees: [number, number, 'pine' | 'birch', number][] = [
@@ -326,7 +360,7 @@ export function createThreeDiorama(
     const t = createFeltTreeMesh(mats, kind);
     t.position.set(ox, 0, oz);
     t.scale.setScalar(sc);
-    scene.add(t);
+    meadowBackdropGroup.add(t);
   }
 
   // ── Persistent Characters, Badges, Sight Cone, & Particle Pools ───────────
@@ -456,6 +490,11 @@ export function createThreeDiorama(
   let fallenSweaterGroup: THREE.Group | null = null;
   let gateRig: MeadowGateRig | null = null;
   let bandstandRig: BandstandRig | null = null;
+  let gadgetRig: GadgetRig | null = null;
+  let costumeStationRig: CostumeStationRig | null = null;
+  let finaleBeaconRing: THREE.Mesh | null = null;
+  let lochBoatGroup: THREE.Group | null = null;
+  let skyCloudsGroup: THREE.Group | null = null;
   let keyMesh: THREE.Group | null = null;
   let tinMesh: THREE.Group | null = null;
   let capMesh: THREE.Group | null = null;
@@ -463,11 +502,13 @@ export function createThreeDiorama(
   let capParentIsFarmer = false;
   let keyParentIsCow = false;
 
+  let corgiCarpetRing: THREE.Mesh | null = null;
   const lilyPads: { group: THREE.Group; phase: number; baseY: number }[] = [];
   const hideMeshes = new Map<string, THREE.Group>();
   const treeMeshes = new Map<string, THREE.Group>();
   const veggieMeshes = new Map<string, THREE.Group>();
   const villagerRigs = new Map<string, VillagerRig>();
+  const guardSightCones = new Map<string, THREE.Mesh>();
 
   const minWX = toThreeX(WALL_MIN_X) - 0.65;
   const maxWX = toThreeX(WALL_MAX_X) + 0.65;
@@ -477,7 +518,6 @@ export function createThreeDiorama(
   const wallSpanZ = maxWZ - minWZ;
 
   const clearLevelGroup = () => {
-    // Detach carried props from persistent character rigs before disposing
     if (tinMesh && tinMesh.parent) tinMesh.parent.remove(tinMesh);
     if (capMesh && capMesh.parent) capMesh.parent.remove(capMesh);
     if (keyMesh && keyMesh.parent) keyMesh.parent.remove(keyMesh);
@@ -498,14 +538,36 @@ export function createThreeDiorama(
     if (gateRig) {
       (gateRig.beaconRing.material as THREE.Material).dispose();
     }
+    if (gadgetRig) {
+      (gadgetRig.beaconRing.material as THREE.Material).dispose();
+    }
+    if (costumeStationRig) {
+      (costumeStationRig.beaconRing.material as THREE.Material).dispose();
+    }
+    if (finaleBeaconRing) {
+      (finaleBeaconRing.material as THREE.Material).dispose();
+    }
+    if (corgiCarpetRing) {
+      (corgiCarpetRing.material as THREE.Material).dispose();
+    }
+    for (const cone of guardSightCones.values()) {
+      (cone.material as THREE.Material).dispose();
+    }
     disposeSubtree(levelGroup);
     levelGroup.clear();
+    levelGroup.rotation.set(0, 0, 0);
 
     cottageRig = null;
     clotheslineRig = null;
     fallenSweaterGroup = null;
     gateRig = null;
     bandstandRig = null;
+    gadgetRig = null;
+    costumeStationRig = null;
+    finaleBeaconRing = null;
+    corgiCarpetRing = null;
+    lochBoatGroup = null;
+    skyCloudsGroup = null;
     keyMesh = null;
     tinMesh = null;
     capMesh = null;
@@ -517,109 +579,201 @@ export function createThreeDiorama(
     treeMeshes.clear();
     veggieMeshes.clear();
     villagerRigs.clear();
+    guardSightCones.clear();
   };
 
   const buildLevelEnvironment = (world: WorldState) => {
     clearLevelGroup();
     currentLevelBuilt = world.level;
 
-    const skyColor = world.level === 1 ? SKY_HEX_L1 : SKY_HEX_L2;
+    const skyColor = SKY_HEX_BY_LEVEL[world.level];
     scene.background = new THREE.Color(skyColor);
-    scene.fog = new THREE.FogExp2(skyColor, 0.0115);
+    scene.fog = new THREE.FogExp2(skyColor, world.level === 5 ? 0.0085 : 0.0115);
+    meadowBackdropGroup.visible = world.level !== 5;
 
-    // 1. Dry-Stone Perimeter Wall (with clean doorway gap for the Meadow Gate!)
-    const wallH = 1.18;
+    // 1. Perimeter Walls (Dry-Stone Walls for L1-L4, Brass Ship Deck & Clouds for Level 5!)
+    const wallH = world.level === 4 ? 1.55 : 1.18;
     const wallT = 0.85;
     const addWallBox = (w: number, h: number, d: number, x: number, y: number, z: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.stoneWall);
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        world.level === 5 ? mats.darkWood : mats.stoneWall
+      );
       m.position.set(x, y, z);
       m.castShadow = true;
       m.receiveShadow = true;
       levelGroup.add(m);
     };
 
-    // North & South solid walls
-    addWallBox(wallSpanX + wallT, wallH, wallT, (minWX + maxWX) * 0.5, wallH * 0.5, minWZ);
-    addWallBox(wallSpanX + wallT, wallH, wallT, (minWX + maxWX) * 0.5, wallH * 0.5, maxWZ);
+    if (world.level === 5) {
+      // High-Altitude Quilted Timber Airship Deck + Tartan Hull + Brass Railings + Surrounding 3D Clouds!
+      const deckW = wallSpanX + 3.2;
+      const deckD = wallSpanZ + 3.2;
+      const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.75, deckD), mats.airshipDeck);
+      deckMesh.position.set(0, -0.375, 0);
+      deckMesh.receiveShadow = true;
+      levelGroup.add(deckMesh);
 
-    const gateZ = toThreeZ(world.gate.y);
-    const gapHalf = 2.0;
+      const hullSkirt = new THREE.Mesh(new THREE.BoxGeometry(deckW + 0.6, 2.2, deckD + 0.6), mats.redTartan);
+      hullSkirt.position.set(0, -1.8, 0);
+      levelGroup.add(hullSkirt);
 
-    if (world.level === 1) {
-      // West wall solid; East wall split around the Meadow Gate!
-      addWallBox(wallT, wallH, wallSpanZ + wallT, minWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
-      const eastNorthLen = Math.max(1, gateZ - gapHalf - minWZ);
-      const eastSouthLen = Math.max(1, maxWZ - (gateZ + gapHalf));
-      addWallBox(wallT, wallH, eastNorthLen, maxWX, wallH * 0.5, minWZ + eastNorthLen * 0.5);
-      addWallBox(wallT, wallH, eastSouthLen, maxWX, wallH * 0.5, gateZ + gapHalf + eastSouthLen * 0.5);
+      // Sleek Brass Deck Railings around the perimeter
+      const railH = 1.05;
+      const makeRail = (w: number, d: number, x: number, z: number) => {
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), mats.goldBrass);
+        topBar.position.set(x, railH, z);
+        const midBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d), mats.woodPlank);
+        midBar.position.set(x, railH * 0.52, z);
+        levelGroup.add(topBar, midBar);
+      };
+      makeRail(wallSpanX + 0.4, 0.16, 0, minWZ);
+      makeRail(wallSpanX + 0.4, 0.16, 0, maxWZ);
+      makeRail(0.16, wallSpanZ + 0.4, minWX, 0);
+      makeRail(0.16, wallSpanZ + 0.4, maxWX, 0);
 
-      gateRig = createMeadowGateRig(mats);
-      gateRig.root.position.set(maxWX, 0, gateZ);
-      levelGroup.add(gateRig.root);
+      // Drifting 3D Felt Cumulus Clouds surrounding the flying Airship!
+      skyCloudsGroup = new THREE.Group();
+      const cloudCoords: [number, number, number, number][] = [
+        [-42, -5, -24, 3.6], [-18, -7, -30, 4.4], [14, -4, -32, 4.0], [40, -6, -22, 3.8],
+        [46, -5, 4, 4.2], [38, -7, 28, 4.5], [10, -6, 34, 4.1], [-22, -5, 32, 4.3],
+        [-44, -6, 12, 3.9], [-36, -11, -4, 5.2], [28, -12, 12, 5.5], [0, -14, 0, 7.0],
+      ];
+      for (const [cx, cy, cz, sc] of cloudCoords) {
+        const cg = new THREE.Group();
+        cg.position.set(cx, cy, cz);
+        cg.scale.setScalar(sc);
+        for (const [ox, oy, oz, r] of [[0, 0, 0, 1.1], [-0.95, -0.2, 0.2, 0.85], [0.95, -0.15, -0.2, 0.88], [0.1, 0.4, -0.1, 0.8]]) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mats.cloudFluff);
+          puff.position.set(ox, oy, oz);
+          cg.add(puff);
+        }
+        skyCloudsGroup.add(cg);
+      }
+      levelGroup.add(skyCloudsGroup);
     } else {
-      // Level 2: East wall solid; West wall has the open arrival Meadow Gate!
-      addWallBox(wallT, wallH, wallSpanZ + wallT, maxWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
-      const westNorthLen = Math.max(1, gateZ - gapHalf - minWZ);
-      const westSouthLen = Math.max(1, maxWZ - (gateZ + gapHalf));
-      addWallBox(wallT, wallH, westNorthLen, minWX, wallH * 0.5, minWZ + westNorthLen * 0.5);
-      addWallBox(wallT, wallH, westSouthLen, minWX, wallH * 0.5, gateZ + gapHalf + westSouthLen * 0.5);
+      // Perimeter dry-stone / castle walls with bespoke Gate Wall per level!
+      const isSouthGate = world.level === 2 || world.level === 4;
+      const gapHalf = 2.05;
 
-      gateRig = createMeadowGateRig(mats);
-      gateRig.root.position.set(minWX, 0, gateZ);
-      gateRig.root.rotation.y = Math.PI;
-      gateRig.padlock.visible = false;
-      gateRig.leftLeaf.rotation.y = 1.35;
-      gateRig.rightLeaf.rotation.y = -1.35;
-      levelGroup.add(gateRig.root);
+      // North wall is always solid
+      addWallBox(wallSpanX + wallT, wallH, wallT, (minWX + maxWX) * 0.5, wallH * 0.5, minWZ);
+
+      if (isSouthGate) {
+        // Levels 2 & 4: Grand South Entrance Archway! Solid East & West walls.
+        addWallBox(wallT, wallH, wallSpanZ + wallT, minWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
+        addWallBox(wallT, wallH, wallSpanZ + wallT, maxWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
+
+        const gateX = toThreeX(world.gate.x);
+        const southWestLen = Math.max(1, gateX - gapHalf - minWX);
+        const southEastLen = Math.max(1, maxWX - (gateX + gapHalf));
+        addWallBox(southWestLen, wallH, wallT, minWX + southWestLen * 0.5, wallH * 0.5, maxWZ);
+        addWallBox(southEastLen, wallH, wallT, gateX + gapHalf + southEastLen * 0.5, wallH * 0.5, maxWZ);
+
+        gateRig = createMeadowGateRig(mats);
+        gateRig.root.position.set(gateX, 0, maxWZ);
+        gateRig.root.rotation.y = Math.PI * 0.5;
+        gateRig.padlock.visible = false;
+        gateRig.leftLeaf.rotation.y = 1.35;
+        gateRig.rightLeaf.rotation.y = -1.35;
+        levelGroup.add(gateRig.root);
+      } else if (world.level === 1) {
+        // Level 1: Solid West & South walls, Locked East Meadow Gate!
+        addWallBox(wallSpanX + wallT, wallH, wallT, (minWX + maxWX) * 0.5, wallH * 0.5, maxWZ);
+        addWallBox(wallT, wallH, wallSpanZ + wallT, minWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
+        const gateZ = toThreeZ(world.gate.y);
+        const eastNorthLen = Math.max(1, gateZ - gapHalf - minWZ);
+        const eastSouthLen = Math.max(1, maxWZ - (gateZ + gapHalf));
+        addWallBox(wallT, wallH, eastNorthLen, maxWX, wallH * 0.5, minWZ + eastNorthLen * 0.5);
+        addWallBox(wallT, wallH, eastSouthLen, maxWX, wallH * 0.5, gateZ + gapHalf + eastSouthLen * 0.5);
+
+        gateRig = createMeadowGateRig(mats);
+        gateRig.root.position.set(maxWX, 0, gateZ);
+        levelGroup.add(gateRig.root);
+      } else {
+        // Level 3: West Trail Gate looking straight across to Eastern Loch Woolness!
+        addWallBox(wallSpanX + wallT, wallH, wallT, (minWX + maxWX) * 0.5, wallH * 0.5, maxWZ);
+        addWallBox(wallT, wallH, wallSpanZ + wallT, maxWX, wallH * 0.5, (minWZ + maxWZ) * 0.5);
+        const gateZ = toThreeZ(world.gate.y);
+        const westNorthLen = Math.max(1, gateZ - gapHalf - minWZ);
+        const westSouthLen = Math.max(1, maxWZ - (gateZ + gapHalf));
+        addWallBox(wallT, wallH, westNorthLen, minWX, wallH * 0.5, minWZ + westNorthLen * 0.5);
+        addWallBox(wallT, wallH, westSouthLen, minWX, wallH * 0.5, gateZ + gapHalf + westSouthLen * 0.5);
+
+        gateRig = createMeadowGateRig(mats);
+        gateRig.root.position.set(minWX, 0, gateZ);
+        gateRig.root.rotation.y = Math.PI;
+        gateRig.padlock.visible = false;
+        gateRig.leftLeaf.rotation.y = 1.35;
+        gateRig.rightLeaf.rotation.y = -1.35;
+        levelGroup.add(gateRig.root);
+      }
+
+      const pillarGeo = new THREE.BoxGeometry(1.18, wallH + 0.35, 1.18);
+      for (const [px, pz] of [
+        [minWX, minWZ],
+        [maxWX, minWZ],
+        [minWX, maxWZ],
+        [maxWX, maxWZ],
+      ]) {
+        const p = new THREE.Mesh(pillarGeo, mats.stoneWall);
+        p.position.set(px, (wallH + 0.35) * 0.5, pz);
+        p.castShadow = true;
+        p.receiveShadow = true;
+        levelGroup.add(p);
+      }
     }
 
-    // Stone corner pillars
-    const pillarGeo = new THREE.BoxGeometry(1.18, 1.52, 1.18);
-    for (const [px, pz] of [
-      [minWX, minWZ],
-      [maxWX, minWZ],
-      [minWX, maxWZ],
-      [maxWX, maxWZ],
-    ]) {
-      const p = new THREE.Mesh(pillarGeo, mats.stoneWall);
-      p.position.set(px, 0.76, pz);
-      p.castShadow = true;
-      p.receiveShadow = true;
-      levelGroup.add(p);
-    }
-
-    // 2. Clean, Raised Curved Woven-Burlap Walkway + Rounded Stepping Stones!
-    const smoothLoop = buildSmoothRibbonPath(world.patrolWaypoints, true, 1.08, 0.048, mats.burlap);
+    // 2. Clean, Raised Curved Walkway + Bespoke Stepping Stones per Level!
+    const pathMat = world.level === 4 ? mats.stoneWall : world.level === 5 ? mats.redTartan : mats.burlap;
+    const smoothLoop = buildSmoothRibbonPath(world.patrolWaypoints, true, 1.08, 0.048, pathMat);
     levelGroup.add(smoothLoop);
 
     if (world.level === 1) {
-      // Stepping stones neatly connecting the smooth walkway loop to all 5 landmarks!
       levelGroup.add(buildSteppingStones({ x: 375, y: 425 }, { x: 565, y: 435 }, 4, mats.burlap));
       levelGroup.add(buildSteppingStones({ x: 1325, y: 460 }, { x: 1325, y: 382 }, 2, mats.burlap));
       levelGroup.add(buildSteppingStones({ x: 675, y: 805 }, { x: 605, y: 865 }, 2, mats.burlap));
       levelGroup.add(buildSteppingStones({ x: 1125, y: 955 }, { x: 1315, y: 935 }, 4, mats.burlap));
       levelGroup.add(buildSteppingStones({ x: 1365, y: 660 }, { x: WALL_MAX_X - 45, y: 660 }, 8, mats.burlap));
+    } else if (world.level === 2) {
+      // Radial Fair Square spokes from Central Fountain to South Gate, North Bandstand, West Judge, East Market!
+      levelGroup.add(buildSteppingStones({ x: 1050, y: 1215 }, { x: 1050, y: 950 }, 5, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1050, y: 445 }, { x: 1050, y: 345 }, 2, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 760, y: 645 }, { x: 535, y: 535 }, 4, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1320, y: 700 }, { x: 1520, y: 690 }, 4, pathMat));
+    } else if (world.level === 3) {
+      // West Trail -> Caber Ring, Nessie Kiosk, & Long Pier!
+      levelGroup.add(buildSteppingStones({ x: WALL_MIN_X + 55, y: 690 }, { x: 560, y: 690 }, 6, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 610, y: 480 }, { x: 495, y: 350 }, 3, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 980, y: 430 }, { x: 980, y: 315 }, 2, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1120, y: 720 }, { x: 1235, y: 720 }, 2, pathMat));
+    } else if (world.level === 4) {
+      // Symmetrical Palace Courtyard spokes from South Gate up the Grand Carpet & out to Wings!
+      levelGroup.add(buildSteppingStones({ x: 1050, y: 1215 }, { x: 1050, y: 785 }, 6, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1240, y: 660 }, { x: 1620, y: 660 }, 5, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1220, y: 455 }, { x: 1590, y: 345 }, 5, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 740, y: 565 }, { x: 390, y: 565 }, 5, pathMat));
     } else {
-      // Level 2 stepping stones connecting Fair landmarks
-      levelGroup.add(buildSteppingStones({ x: WALL_MIN_X + 55, y: 660 }, { x: 615, y: 690 }, 7, mats.burlap));
-      levelGroup.add(buildSteppingStones({ x: 440, y: 370 }, { x: 625, y: 475 }, 4, mats.burlap));
-      levelGroup.add(buildSteppingStones({ x: 1215, y: 485 }, { x: 1440, y: 390 }, 4, mats.burlap));
-      levelGroup.add(buildSteppingStones({ x: 665, y: 780 }, { x: 615, y: 865 }, 2, mats.burlap));
-      levelGroup.add(buildSteppingStones({ x: 1310, y: 925 }, { x: 1410, y: 925 }, 2, mats.burlap));
+      // Level 5 East-West Airship Deck walkways connecting Stern Bridge -> Center Hatch -> East Launch Ramp!
+      levelGroup.add(buildSteppingStones({ x: 450, y: 700 }, { x: 840, y: 700 }, 5, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1255, y: 700 }, { x: 1680, y: 700 }, 6, pathMat));
+      levelGroup.add(buildSteppingStones({ x: 1050, y: 345 }, { x: 1050, y: 515 }, 3, pathMat));
     }
 
-    // Scattered meadow flower tufts
-    const dotGeo = new THREE.SphereGeometry(0.11, 7, 6);
-    const flowerCoords: [number, number][] = [
-      [435, 650], [665, 515], [910, 320], [1185, 610], [1480, 560],
-      [1040, 845], [990, 1080], [610, 745], [320, 625], [1345, 505],
-      [1665, 530], [1740, 720], [1325, 1185], [485, 1210],
-    ];
-    for (let i = 0; i < flowerCoords.length; i++) {
-      const [fx, fy] = flowerCoords[i];
-      const fl = new THREE.Mesh(dotGeo, i % 2 === 0 ? mats.creamWool : mats.heatherBloom);
-      fl.position.set(toThreeX(fx), 0.08, toThreeZ(fy));
-      levelGroup.add(fl);
+    // Scattered meadow flower tufts (levels 1–4)
+    if (world.level !== 5) {
+      const dotGeo = new THREE.SphereGeometry(0.11, 7, 6);
+      const flowerCoords: [number, number][] = [
+        [435, 650], [665, 515], [910, 320], [1185, 610], [1480, 560],
+        [1040, 845], [990, 1080], [610, 745], [320, 625], [1345, 505],
+        [1665, 530], [1740, 720], [1325, 1185], [485, 1210],
+      ];
+      for (let i = 0; i < flowerCoords.length; i++) {
+        const [fx, fy] = flowerCoords[i];
+        const fl = new THREE.Mesh(dotGeo, i % 2 === 0 ? mats.creamWool : mats.heatherBloom);
+        fl.position.set(toThreeX(fx), 0.08, toThreeZ(fy));
+        levelGroup.add(fl);
+      }
     }
 
     // 3. Level-Specific Architecture & 4 Mini-Zones
@@ -794,9 +948,8 @@ export function createThreeDiorama(
       keyMesh = createBrassKeyMesh(mats);
       keyMesh.visible = false;
       levelGroup.add(keyMesh);
-    } else {
-      // ── LEVEL 2: THE HIGHLAND VILLAGE FAIR ────────────────────────────────
-      // Zone 1 (NW): Pie Judge's Trestle Table
+    } else if (world.level === 2) {
+      // ── LEVEL 2: THE HIGHLAND VILLAGE FAIR (Radial Town Square!) ──────────
       const table = createJudgeTableMesh(mats);
       table.position.set(
         toThreeX(world.cottage.x + world.cottage.w * 0.5),
@@ -805,12 +958,21 @@ export function createThreeDiorama(
       );
       levelGroup.add(table);
 
-      // Zone 2 (NE): Village Bandstand with Bass Drum & Bagpipes
+      // West Judge's Glowing Judging Carpet (roll a Giant Pumpkin from East Market here!)
+      const judgeCarpet = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.08, 2.75), mats.redTartan);
+      judgeCarpet.position.set(
+        toThreeX(world.gadget.finaleX),
+        0.05,
+        toThreeZ(world.gadget.finaleY)
+      );
+      judgeCarpet.receiveShadow = true;
+      levelGroup.add(judgeCarpet);
+
       bandstandRig = createBandstandRig(mats);
       bandstandRig.root.position.set(toThreeX(world.bandstand.x), 0, toThreeZ(world.bandstand.y));
       levelGroup.add(bandstandRig.root);
 
-      // Zone 3 (SW): Striped Market Stalls + Pumpkin Patch
+      // East Giant Pumpkin Market Patch + 2 Festive Market Stalls!
       const gW = world.garden.w * WORLD_SCALE;
       const gD = world.garden.h * WORLD_SCALE;
       const gCx = toThreeX(world.garden.x + world.garden.w * 0.5);
@@ -822,33 +984,279 @@ export function createThreeDiorama(
       levelGroup.add(patchBed);
 
       const stall1 = createMarketStallMesh(mats);
-      stall1.position.set(toThreeX(445), 0, toThreeZ(825));
+      stall1.position.set(toThreeX(1605), 0, toThreeZ(505));
       const stall2 = createMarketStallMesh(mats);
-      stall2.position.set(toThreeX(715), 0, toThreeZ(825));
+      stall2.position.set(toThreeX(1795), 0, toThreeZ(505));
       levelGroup.add(stall1, stall2);
 
-      // Zone 4 (SE): Stone Village Wishing Fountain
+      // Central Wishing Fountain at the exact heart of the Fair Square!
       const fountain = createWishingFountainMesh(mats, world.pond.rx * WORLD_SCALE);
       fountain.position.set(toThreeX(world.pond.x), 0, toThreeZ(world.pond.y));
       levelGroup.add(fountain);
 
-      // Festive Overhead Tartan Bunting Strings across the Fairground!
+      // Radiating Fair Bunting Strings around the Town Square
       levelGroup.add(
-        createBuntingStringMesh(mats, toThreeX(660), toThreeZ(380), toThreeX(1240), toThreeZ(380))
+        createBuntingStringMesh(mats, toThreeX(640), toThreeZ(420), toThreeX(1050), toThreeZ(310))
       );
       levelGroup.add(
-        createBuntingStringMesh(mats, toThreeX(740), toThreeZ(740), toThreeX(1320), toThreeZ(680))
+        createBuntingStringMesh(mats, toThreeX(1050), toThreeZ(310), toThreeX(1470), toThreeZ(440))
       );
       levelGroup.add(
-        createBuntingStringMesh(mats, toThreeX(360), toThreeZ(520), toThreeX(620), toThreeZ(760))
+        createBuntingStringMesh(mats, toThreeX(560), toThreeZ(790), toThreeX(910), toThreeZ(990))
+      );
+      levelGroup.add(
+        createBuntingStringMesh(mats, toThreeX(1190), toThreeZ(990), toThreeX(1540), toThreeZ(820))
       );
 
-      // Level 2 Props: Prize Berry Pie & Tall White Judge Toque!
       tinMesh = createBerryPieMesh(mats);
       capMesh = createChefToqueMesh(mats);
+    } else if (world.level === 3) {
+      // ── LEVEL 3: LOCH WOOLNESS PIER & HIGHLAND GAMES (Eastern Coastline!) ─
+      const table = createJudgeTableMesh(mats);
+      table.position.set(
+        toThreeX(world.cottage.x + world.cottage.w * 0.5),
+        0,
+        toThreeZ(world.cottage.y + world.cottage.h * 0.5)
+      );
+      levelGroup.add(table);
+
+      costumeStationRig = createCostumeStationRig(mats, 'nessie');
+      costumeStationRig.root.position.set(
+        toThreeX(world.gadget.costumeX),
+        0,
+        toThreeZ(world.gadget.costumeY)
+      );
+      levelGroup.add(costumeStationRig.root);
+
+      gadgetRig = createCaberArenaRig(mats);
+      gadgetRig.root.position.set(toThreeX(world.gadget.x), 0, toThreeZ(world.gadget.y));
+      levelGroup.add(gadgetRig.root);
+
+      // Tartan Tourist Picnic Lawn in SW
+      const gW = world.garden.w * WORLD_SCALE;
+      const gD = world.garden.h * WORLD_SCALE;
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(gW, 0.08, gD), mats.redTartan);
+      blanket.position.set(
+        toThreeX(world.garden.x + world.garden.w * 0.5),
+        0.04,
+        toThreeZ(world.garden.y + world.garden.h * 0.5)
+      );
+      blanket.receiveShadow = true;
+      levelGroup.add(blanket);
+
+      // Entire Eastern Flank: Loch Woolness Water + Long Wooden Pier + Pilings + Moored Boat!
+      const pCx = toThreeX(world.pond.x);
+      const pCz = toThreeZ(world.pond.y);
+      const pRx = world.pond.rx * WORLD_SCALE;
+      const pRz = world.pond.ry * WORLD_SCALE;
+      const bank = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.06, 0.14, 36), mats.pondBank);
+      bank.position.set(pCx, 0.03, pCz);
+      bank.scale.set(pRx + 0.62, 1, pRz + 0.56);
+      bank.receiveShadow = true;
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, 36), mats.corduroyWater);
+      water.position.set(pCx, 0.06, pCz);
+      water.scale.set(pRx, 1, pRz);
+      water.receiveShadow = true;
+      levelGroup.add(bank, water);
+
+      const dockW = world.pond.dock.w * WORLD_SCALE;
+      const dockD = world.pond.dock.h * WORLD_SCALE;
+      const dockCx = toThreeX(world.pond.dock.x + world.pond.dock.w * 0.5);
+      const dockCz = toThreeZ(world.pond.dock.y + world.pond.dock.h * 0.5);
+      const dockDeck = new THREE.Mesh(new THREE.BoxGeometry(dockW, 0.24, dockD), mats.woodPlank);
+      dockDeck.position.set(dockCx, 0.22, dockCz);
+      dockDeck.castShadow = true;
+      dockDeck.receiveShadow = true;
+      levelGroup.add(dockDeck);
+
+      // Sturdy wooden pier bollards along the long pier
+      const pierBollardGeo = new THREE.CylinderGeometry(0.14, 0.16, 0.72, 8);
+      for (const frac of [-0.45, 0, 0.45]) {
+        for (const side of [-0.44, 0.44]) {
+          const b = new THREE.Mesh(pierBollardGeo, mats.darkWood);
+          b.position.set(dockCx + dockW * frac, 0.36, dockCz + dockD * side);
+          b.castShadow = true;
+          levelGroup.add(b);
+        }
+      }
+
+      lochBoatGroup = createLochBoatMesh(mats);
+      lochBoatGroup.position.set(pCx - 0.8, 0.08, pCz - 4.4);
+      lochBoatGroup.rotation.y = -0.25;
+      levelGroup.add(lochBoatGroup);
+
+      levelGroup.add(
+        createBuntingStringMesh(mats, toThreeX(440), toThreeZ(260), toThreeX(980), toThreeZ(255))
+      );
+
+      tinMesh = createHaggisTrophyMesh(mats);
+      capMesh = createCaptainHatMesh(mats);
+    } else if (world.level === 4) {
+      // ── LEVEL 4: CASTLE MCFLUFF (Symmetrical Palace Courtyard & Grand Carpet!) ─
+      const gatehouse = createCastleGatehouseMesh(mats);
+      gatehouse.position.set(
+        toThreeX(world.cottage.x + world.cottage.w * 0.5),
+        0,
+        toThreeZ(world.cottage.y + world.cottage.h * 0.5)
+      );
+      levelGroup.add(gatehouse);
+
+      costumeStationRig = createCostumeStationRig(mats, 'royal');
+      costumeStationRig.root.position.set(
+        toThreeX(world.gadget.costumeX),
+        0,
+        toThreeZ(world.gadget.costumeY)
+      );
+      levelGroup.add(costumeStationRig.root);
+
+      const throne = createRoyalThroneMesh(mats);
+      throne.position.set(toThreeX(world.gadget.finaleX), 0, toThreeZ(world.gadget.finaleY));
+      levelGroup.add(throne);
+
+      // Extended Grand Royal Red Carpet Runner for Corgi Herding!
+      const carpetRunner = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 6.2), mats.royalVelvet);
+      carpetRunner.position.set(toThreeX(1050), 0.055, toThreeZ(610));
+      carpetRunner.receiveShadow = true;
+      const carpetGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.06, 6.46), mats.goldBrass);
+      carpetGoldTrim.position.set(toThreeX(1050), 0.04, toThreeZ(610));
+      carpetGoldTrim.receiveShadow = true;
+      levelGroup.add(carpetGoldTrim, carpetRunner);
+
+      corgiCarpetRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.15, 2.42, 32),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe07d',
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+        })
+      );
+      corgiCarpetRing.rotation.x = -Math.PI * 0.5;
+      corgiCarpetRing.position.set(toThreeX(1050), 0.11, toThreeZ(615));
+      levelGroup.add(corgiCarpetRing);
+
+      gadgetRig = createBrassGongRig(mats);
+      gadgetRig.root.position.set(toThreeX(world.gadget.x), 0, toThreeZ(world.gadget.y));
+      levelGroup.add(gadgetRig.root);
+
+      // Royal Tea Lawn Carpet in West Wing
+      const gW = world.garden.w * WORLD_SCALE;
+      const gD = world.garden.h * WORLD_SCALE;
+      const teaMat = new THREE.Mesh(new THREE.BoxGeometry(gW, 0.08, gD), mats.floralPink);
+      teaMat.position.set(
+        toThreeX(world.garden.x + world.garden.w * 0.5),
+        0.04,
+        toThreeZ(world.garden.y + world.garden.h * 0.5)
+      );
+      teaMat.receiveShadow = true;
+      levelGroup.add(teaMat);
+
+      // Castle Ornamental Moat Basin in SW
+      const pCx = toThreeX(world.pond.x);
+      const pCz = toThreeZ(world.pond.y);
+      const pRx = world.pond.rx * WORLD_SCALE;
+      const pRz = world.pond.ry * WORLD_SCALE;
+      const moatCurb = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.05, 0.24, 24), mats.stoneWall);
+      moatCurb.position.set(pCx, 0.12, pCz);
+      moatCurb.scale.set(pRx + 0.55, 1, pRz + 0.55);
+      moatCurb.receiveShadow = true;
+      const moatWater = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.26, 24), mats.corduroyWater);
+      moatWater.position.set(pCx, 0.14, pCz);
+      moatWater.scale.set(pRx, 1, pRz);
+      moatWater.receiveShadow = true;
+      levelGroup.add(moatCurb, moatWater);
+
+      const dockW = world.pond.dock.w * WORLD_SCALE;
+      const dockD = world.pond.dock.h * WORLD_SCALE;
+      const drawbridge = new THREE.Mesh(new THREE.BoxGeometry(dockW, 0.24, dockD), mats.darkWood);
+      drawbridge.position.set(
+        toThreeX(world.pond.dock.x + world.pond.dock.w * 0.5),
+        0.22,
+        toThreeZ(world.pond.dock.y + world.pond.dock.h * 0.5)
+      );
+      drawbridge.castShadow = true;
+      drawbridge.receiveShadow = true;
+      levelGroup.add(drawbridge);
+
+      tinMesh = createRoyalTeaTrayMesh(mats);
+      capMesh = createPowderedWigMesh(mats);
+    } else {
+      // ── LEVEL 5: THE GRAND TARTAN AIRSHIP (East-West Deck & Center Hatch!) ─
+      const bridge = createAirshipBridgeMesh(mats);
+      bridge.position.set(
+        toThreeX(world.cottage.x + world.cottage.w * 0.5),
+        0,
+        toThreeZ(world.cottage.y + world.cottage.h * 0.5)
+      );
+      bridge.rotation.y = Math.PI * 0.5;
+      levelGroup.add(bridge);
+
+      costumeStationRig = createCostumeStationRig(mats, 'aviator');
+      costumeStationRig.root.position.set(
+        toThreeX(world.gadget.costumeX),
+        0,
+        toThreeZ(world.gadget.costumeY)
+      );
+      levelGroup.add(costumeStationRig.root);
+
+      const skyRamp = createSkyRampMesh(mats);
+      skyRamp.position.set(toThreeX(world.gadget.finaleX), 0, toThreeZ(world.gadget.finaleY));
+      levelGroup.add(skyRamp);
+
+      gadgetRig = createAirshipFoghornRig(mats);
+      gadgetRig.root.position.set(toThreeX(world.gadget.x), 0, toThreeZ(world.gadget.y));
+      levelGroup.add(gadgetRig.root);
+
+      const gW = world.garden.w * WORLD_SCALE;
+      const gD = world.garden.h * WORLD_SCALE;
+      const cargoMat = new THREE.Mesh(new THREE.BoxGeometry(gW, 0.08, gD), mats.burlap);
+      cargoMat.position.set(
+        toThreeX(world.garden.x + world.garden.w * 0.5),
+        0.04,
+        toThreeZ(world.garden.y + world.garden.h * 0.5)
+      );
+      cargoMat.receiveShadow = true;
+      levelGroup.add(cargoMat);
+
+      // Glowing Brass-Rimmed CENTER Sky Drop Hatch!
+      const pCx = toThreeX(world.pond.x);
+      const pCz = toThreeZ(world.pond.y);
+      const pR = world.pond.rx * WORLD_SCALE;
+      const hatchRim = new THREE.Mesh(new THREE.TorusGeometry(pR, 0.34, 10, 28), mats.goldBrass);
+      hatchRim.rotation.x = Math.PI * 0.5;
+      hatchRim.position.set(pCx, 0.24, pCz);
+      const skyVoid = new THREE.Mesh(new THREE.CylinderGeometry(pR - 0.15, pR - 0.15, 0.18, 28), mats.cloudFluff);
+      skyVoid.position.set(pCx, 0.06, pCz);
+      levelGroup.add(hatchRim, skyVoid);
+
+      tinMesh = createMegaShortbreadMesh(mats);
+      capMesh = createAviatorGogglesHatMesh(mats);
     }
 
-    // Attach tin & cap initially to Farmer/Judge
+    // Shared Golden Beacon Ring (Level 2 Judging Carpet + Levels 3-5 Finale Stage!)
+    if (world.level >= 2) {
+      finaleBeaconRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.45, 1.82, 26),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe07d',
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.82,
+          depthWrite: false,
+        })
+      );
+      finaleBeaconRing.rotation.x = -Math.PI * 0.5;
+      finaleBeaconRing.position.set(
+        toThreeX(world.gadget.finaleX),
+        world.level === 3 ? 0.38 : 0.12,
+        toThreeZ(world.gadget.finaleY)
+      );
+      finaleBeaconRing.visible = world.level === 2;
+      levelGroup.add(finaleBeaconRing);
+    }
+
+    // Attach tin & cap initially to Antagonist
     if (tinMesh) {
       farmerRig.heldTinSlot.add(tinMesh);
       tinParentIsFarmer = true;
@@ -858,15 +1266,29 @@ export function createThreeDiorama(
       capParentIsFarmer = true;
     }
 
-    // Hide Spots, Yard Trees, and Veggies (Turnips / Pumpkins / Cabbages)
+    // Hide Spots, Yard Trees/Hedges/Lanterns, and Kickable Props
     for (const spot of world.hideSpots) {
-      const m = spot.kind === 'hay' ? createHayBaleMesh(mats) : createHeatherBushMesh(mats);
+      const m =
+        spot.kind === 'hay'
+          ? createHayBaleMesh(mats)
+          : spot.kind === 'rope'
+            ? createRopePileMesh(mats)
+            : spot.kind === 'topiary'
+              ? createTopiaryPlinthMesh(mats)
+              : spot.kind === 'cloud'
+                ? createCloudPuffSpotMesh(mats)
+                : createHeatherBushMesh(mats);
       m.position.set(toThreeX(spot.x), 0, toThreeZ(spot.y));
       levelGroup.add(m);
       hideMeshes.set(spot.id, m);
     }
     for (const tree of world.trees) {
-      const m = createFeltTreeMesh(mats, tree.kind);
+      const m =
+        tree.kind === 'hedge'
+          ? createManicuredHedgeMesh(mats)
+          : tree.kind === 'cloudPillar'
+            ? createSkyRiggingPillarMesh(mats)
+            : createFeltTreeMesh(mats, tree.kind);
       m.position.set(toThreeX(tree.x), 0, toThreeZ(tree.y));
       m.scale.setScalar(tree.scale);
       levelGroup.add(m);
@@ -878,19 +1300,40 @@ export function createThreeDiorama(
           ? createPumpkinMesh(mats)
           : v.kind === 'turnip'
             ? createTurnipMesh(mats)
-            : createCabbageMesh(mats);
+            : v.kind === 'thermos'
+              ? createThermosMesh(mats)
+              : v.kind === 'teapot'
+                ? createTeapotMesh(mats)
+                : v.kind === 'sandbag'
+                  ? createSandbagMesh(mats)
+                  : createCabbageMesh(mats);
       m.position.set(toThreeX(v.x), 0.06, toThreeZ(v.y));
       levelGroup.add(m);
       veggieMeshes.set(v.id, m);
     }
 
-    // Level 2 Townsfolk / Fairground Villagers!
+    // Villagers, Tourists, Royal Guards (with live vision cones!), Corgis & Clockwork Sheep!
     for (const vil of world.villagers) {
       const rig = createVillagerRig(mats, vil.role);
       rig.root.position.set(toThreeX(vil.x), 0, toThreeZ(vil.y));
       rig.root.scale.setScalar(vil.scale);
       levelGroup.add(rig.root);
       villagerRigs.set(vil.id, rig);
+
+      if (vil.role === 'guard' && world.level === 4) {
+        const gConeGeo = new THREE.CircleGeometry(172 * WORLD_SCALE, 20, -0.65, 1.3);
+        gConeGeo.rotateX(-Math.PI * 0.5);
+        const gConeMat = new THREE.MeshBasicMaterial({
+          color: '#f5b84c',
+          transparent: true,
+          opacity: 0.17,
+          depthWrite: false,
+        });
+        const gCone = new THREE.Mesh(gConeGeo, gConeMat);
+        gCone.position.set(toThreeX(vil.x), 0.085, toThreeZ(vil.y));
+        levelGroup.add(gCone);
+        guardSightCones.set(vil.id, gCone);
+      }
     }
   };
 
@@ -1011,14 +1454,34 @@ export function createThreeDiorama(
     angusRig.earRight.rotation.x = -0.35 + earBob;
     angusRig.tailPivot.rotation.y = Math.sin(qt * (cowMoving ? 10 : 4)) * 0.35;
 
-    angusRig.haySprigs.visible = cow.cowmouflaged && cow.hideKind === 'hay';
+    angusRig.haySprigs.visible = cow.cowmouflaged && (cow.hideKind === 'hay' || cow.hideKind === 'rope');
     angusRig.heatherBlooms.visible = cow.cowmouflaged && cow.hideKind === 'heather';
+    angusRig.topiarySprigs.visible = cow.cowmouflaged && cow.hideKind === 'topiary';
+    angusRig.cloudSprigs.visible = cow.cowmouflaged && cow.hideKind === 'cloud';
 
-    // Show hilarious Mrs. McWool bonnet & floral shawl when disguised (swapping out his cowbell collar!)
-    angusRig.missusDisguise.visible = cow.disguisedAsMissus;
-    angusRig.collarGroup.visible = !cow.disguisedAsMissus;
+    // Sync Angus's active disguise (Missus, Nessie, Royal, Aviator) & swap out cowbell collar!
+    const isMissus = cow.disguisedAsMissus || cow.disguise === 'missus';
+    const isNessie = cow.disguise === 'nessie';
+    const isRoyal = cow.disguise === 'royal';
+    const isAviator = cow.disguise === 'aviator';
+
+    angusRig.collarGroup.visible = !isMissus && !isNessie && !isRoyal && !isAviator;
+
+    angusRig.missusDisguise.visible = isMissus;
     const bonnetObj = angusRig.missusDisguise.userData.bonnet as THREE.Object3D | undefined;
-    if (bonnetObj) bonnetObj.visible = cow.disguisedAsMissus;
+    if (bonnetObj) bonnetObj.visible = isMissus;
+
+    angusRig.nessieDisguise.visible = isNessie;
+    const nessieHead = angusRig.nessieDisguise.userData.headProp as THREE.Object3D | undefined;
+    if (nessieHead) nessieHead.visible = isNessie;
+
+    angusRig.royalDisguise.visible = isRoyal;
+    const royalHead = angusRig.royalDisguise.userData.headProp as THREE.Object3D | undefined;
+    if (royalHead) royalHead.visible = isRoyal;
+
+    angusRig.aviatorDisguise.visible = isAviator;
+    const aviatorHead = angusRig.aviatorDisguise.userData.headProp as THREE.Object3D | undefined;
+    if (aviatorHead) aviatorHead.visible = isAviator;
 
     // 2. Farmer / Fair Judge
     const farmer = world.farmer;
@@ -1132,7 +1595,15 @@ export function createThreeDiorama(
       rig.leftLeg.rotation.z = legSwing;
       rig.rightLeg.rotation.z = -legSwing;
 
-      if (panicked || cheering) {
+      if (rig.root.userData.isQuadruped) {
+        // Animate quadruped front legs & spinning Clockwork Sheep brass wind-up key!
+        rig.leftArm.rotation.z = -legSwing;
+        rig.rightArm.rotation.z = legSwing;
+        const keyPivot = rig.root.userData.windupKey as THREE.Object3D | undefined;
+        if (keyPivot) {
+          keyPivot.rotation.y = t * (vil.woundUp ? 18.0 : vMoving || cheering ? 7.5 : 2.5);
+        }
+      } else if (panicked || cheering) {
         const wave = Math.sin(qt * 18) * 0.42;
         rig.leftArm.rotation.set(-0.3, 0, 2.45 + wave);
         rig.rightArm.rotation.set(0.3, 0, 2.45 - wave);
@@ -1143,9 +1614,28 @@ export function createThreeDiorama(
         rig.leftArm.rotation.set(0, 0, -legSwing * 0.65);
         rig.rightArm.rotation.set(0, 0, legSwing * 0.65);
       }
+
+      // Sync Level 4 Royal Guard live vision cone!
+      const gCone = guardSightCones.get(vil.id);
+      if (gCone) {
+        const showGuardCone = world.started && !world.victory && !panicked;
+        gCone.visible = showGuardCone;
+        if (showGuardCone) {
+          gCone.position.set(vx, 0.088, vz);
+          gCone.rotation.y = -vil.yaw;
+          const mat = gCone.material as THREE.MeshBasicMaterial;
+          if (cow.disguise === 'royal') {
+            mat.color.set('#73cf8c');
+            mat.opacity = 0.11;
+          } else {
+            mat.color.set('#f5b84c');
+            mat.opacity = 0.2;
+          }
+        }
+      }
     }
 
-    // 3. Prize Shortbread Tin (L1) / Prize Berry Pie (L2)
+    // 3. Prize Shortbread Tin (L1) / Prize Berry Pie (L2) / Haggis Trophy / Tea Tray / Mega Shortbread
     const tin = world.tin;
     if (tinMesh) {
       if (tin.heldByFarmer) {
@@ -1180,7 +1670,7 @@ export function createThreeDiorama(
       }
     }
 
-    // 4. Flat Cap (L1) / Chef Toque (L2)
+    // 4. Flat Cap (L1) / Chef Toque (L2 — floats in fountain!) / Captain Hat / Powdered Wig / Goggles
     const cap = world.cap;
     if (capMesh) {
       if (cap.wornByFarmer) {
@@ -1195,8 +1685,14 @@ export function createThreeDiorama(
           levelGroup.add(capMesh);
           capParentIsFarmer = false;
         }
-        capMesh.position.set(toThreeX(cap.x), 0.06 + toThreeY(cap.z), toThreeZ(cap.y));
-        capMesh.rotation.set(0, -cap.rot, cap.z > 4 ? cap.rot * 0.45 : 0);
+        const capBaseY = cap.inPond ? (world.level === 2 ? 0.34 : 0.14) : 0.06;
+        const capBob = cap.inPond ? Math.sin(t * 3.1 + (cap.bobPhase ?? 0)) * 0.05 : 0;
+        capMesh.position.set(toThreeX(cap.x), capBaseY + toThreeY(cap.z) + capBob, toThreeZ(cap.y));
+        capMesh.rotation.set(
+          cap.inPond ? Math.sin(t * 2.3) * 0.18 : 0,
+          -cap.rot,
+          cap.inPond ? Math.cos(t * 2.0) * 0.15 : cap.z > 4 ? cap.rot * 0.45 : 0
+        );
       }
     }
 
@@ -1285,8 +1781,7 @@ export function createThreeDiorama(
           gateRig.beaconRing.scale.setScalar(1 + Math.sin(t * 4.8) * 0.12);
         }
       }
-    } else {
-      // Level 2 Specific: Bandstand Drum Wobble!
+    } else if (world.level === 2) {
       if (bandstandRig) {
         const w = world.bandstand.drumWobble;
         if (w > 0.01) {
@@ -1297,7 +1792,83 @@ export function createThreeDiorama(
           bandstandRig.drumPivot.scale.set(1, 1, 1);
         }
       }
+      if (finaleBeaconRing) {
+        const showJudgeCarpet = !world.todos.pumpkinOnTable;
+        finaleBeaconRing.visible = showJudgeCarpet;
+        if (showJudgeCarpet) {
+          finaleBeaconRing.scale.setScalar(1 + Math.sin(t * 4.8) * 0.1);
+        }
+      }
       keyHintRing.visible = false;
+    } else {
+      // Levels 3, 4, 5 Interactive Gadget, Costume Station, Finale Beacon, Loch Boat & Airship Deck Tilt!
+      keyHintRing.visible = false;
+      const g = world.gadget;
+
+      if (gadgetRig) {
+        gadgetRig.beaconRing.visible = !g.activated;
+        if (!g.activated) {
+          gadgetRig.beaconRing.scale.setScalar(1 + Math.sin(t * 4.5) * 0.08);
+        }
+        if (world.level === 3) {
+          // Caber Log topples sideways & bounces!
+          const targetRot = g.activated ? 1.46 : Math.sin(t * 2.2) * 0.03;
+          gadgetRig.actionPivot.rotation.z = THREE.MathUtils.damp(
+            gadgetRig.actionPivot.rotation.z,
+            targetRot,
+            8,
+            dt
+          );
+        } else if (world.level === 4) {
+          // Brass Dinner Gong swings wildly when bonked/mooed!
+          gadgetRig.actionPivot.rotation.x = Math.sin(t * 24) * g.wobble * 0.55;
+        } else if (world.level === 5) {
+          // Giant Foghorn pulses & shakes when blasted!
+          const s = 1 + g.wobble * 0.18 * Math.abs(Math.sin(t * 28));
+          gadgetRig.actionPivot.scale.set(s, 1 + g.wobble * 0.1, s);
+          gadgetRig.actionPivot.rotation.z = Math.sin(t * 32) * g.wobble * 0.16;
+        }
+      }
+
+      if (corgiCarpetRing && world.level === 4) {
+        const needCorgis = world.todos.corgisOnCarpet < 3;
+        corgiCarpetRing.visible = needCorgis;
+        if (needCorgis) {
+          corgiCarpetRing.scale.setScalar(1 + Math.sin(t * 3.8) * 0.07);
+        }
+      }
+
+      if (costumeStationRig) {
+        costumeStationRig.costumeProp.visible = !g.costumeTaken;
+        if (!g.costumeTaken) {
+          costumeStationRig.costumeProp.position.y = Math.sin(t * 3.5) * 0.06;
+        }
+        const highlightCostume = !g.costumeTaken && (world.todos.finaleUnlocked || world.started);
+        costumeStationRig.beaconRing.visible = highlightCostume;
+        if (highlightCostume) {
+          costumeStationRig.beaconRing.scale.setScalar(1 + Math.sin(t * 5) * 0.1);
+        }
+      }
+
+      if (finaleBeaconRing) {
+        const showFinale = g.costumeTaken && !g.finalePerformed;
+        finaleBeaconRing.visible = showFinale;
+        if (showFinale) {
+          finaleBeaconRing.scale.setScalar(1 + Math.sin(t * 5.2) * 0.12);
+        }
+      }
+
+      if (lochBoatGroup) {
+        lochBoatGroup.position.y = 0.08 + Math.sin(t * 2.1) * 0.06;
+        lochBoatGroup.rotation.z = Math.sin(t * 1.6) * 0.045;
+      }
+
+      if (world.level === 5) {
+        levelGroup.rotation.z = g.deckTilt;
+        if (skyCloudsGroup) {
+          skyCloudsGroup.position.x = Math.sin(t * 0.18) * 2.2;
+        }
+      }
     }
 
     // 6. Hide Spots
@@ -1479,21 +2050,41 @@ export function createThreeDiorama(
     if (world.started) {
       // Angus status / Moo bubble
       if (cow.mooTimer > 0.22) {
-        pushProjected(
-          'cow',
-          cowX,
-          2.55,
-          cowZ,
-          cow.disguisedAsMissus ? 'Ahem... Mooo!' : 'MOOO!!',
-          'cream'
-        );
+        const mooText =
+          cow.disguise === 'nessie'
+            ? 'ROAR-MOOO!!'
+            : cow.disguise === 'royal'
+              ? 'ROYAL MOOO!!'
+              : cow.disguise === 'aviator'
+                ? 'TALLY-MOOO!!'
+                : cow.disguisedAsMissus
+                  ? 'Ahem... Mooo!'
+                  : 'MOOO!!';
+        pushProjected('cow', cowX, 2.55, cowZ, mooText, 'cream');
       } else if (cow.cowmouflaged) {
-        pushProjected('cow', cowX, 2.35, cowZ, 'Cowmouflaged', 'cowmo');
+        const hideLabel =
+          cow.hideKind === 'topiary'
+            ? 'Royal Topiary Statue'
+            : cow.hideKind === 'cloud'
+              ? 'Cloud-mouflaged'
+              : 'Cowmouflaged';
+        pushProjected('cow', cowX, 2.35, cowZ, hideLabel, 'cowmo');
       } else if (cow.hasGateKey) {
         pushProjected('cow', cowX, 2.6, cowZ, 'Got Gate Key! → East Gate', 'gold');
       }
 
-      // Farmer / Fair Judge words — clamped onto screen & rendered ABOVE To-Do list!
+      // Antagonist words — clamped onto screen & rendered ABOVE To-Do list!
+      const speakerName =
+        world.level === 2
+          ? 'Fair Judge'
+          : world.level === 3
+            ? 'Capt. MacMist'
+            : world.level === 4
+              ? 'Lady McFluff'
+              : world.level === 5
+                ? 'Prof. Woolsworth'
+                : 'Farmer';
+
       if (farmer.calloutText && farmer.calloutTimer > 0) {
         const alertStyle =
           farmer.annoyedTimer > 0 ||
@@ -1508,21 +2099,14 @@ export function createThreeDiorama(
           fZ,
           farmer.calloutText,
           alertStyle ? 'alert' : farmer.insideCottage ? 'gold' : 'cream',
-          world.level === 2 ? 'Fair Judge' : 'Farmer',
+          speakerName,
           true
         );
       } else if (farmer.annoyedTimer > 0 && !farmer.insideCottage) {
-        pushProjected(
-          'farmer-bang',
-          fX,
-          2.85 + toThreeY(farmer.jumpZ),
-          fZ,
-          '!',
-          'alert'
-        );
+        pushProjected('farmer-bang', fX, 2.85 + toThreeY(farmer.jumpZ), fZ, '!', 'alert');
       }
 
-      // Level 2 Villager speech bubbles
+      // Villagers / Tourists / Royal Guards / Corgis / Clockwork Sheep bubbles
       for (const vil of world.villagers) {
         if (vil.calloutText && vil.calloutTimer > 0) {
           pushProjected(
@@ -1547,6 +2131,64 @@ export function createThreeDiorama(
         } else if (cow.hasGateKey) {
           pushProjected('gate', maxWX - 0.8, 3.65, toThreeZ(g.y), 'Unlock Gate! →', 'gold');
         }
+      }
+
+      // Level 2 Judging Carpet prompt (roll a giant pumpkin here!)
+      if (world.level === 2 && !world.todos.pumpkinOnTable) {
+        pushProjected(
+          'judge-carpet',
+          toThreeX(world.gadget.finaleX),
+          1.8,
+          toThreeZ(world.gadget.finaleY),
+          'Roll a Giant Pumpkin Here!',
+          'gold'
+        );
+      }
+
+      // Level 3 Nessie Suit Kiosk prompt so players know they can grab it right away to photobomb tourists!
+      if (world.level === 3 && !world.gadget.costumeTaken) {
+        pushProjected(
+          'nessie-kiosk',
+          toThreeX(world.gadget.costumeX),
+          2.2,
+          toThreeZ(world.gadget.costumeY),
+          'Nessie Suit Kiosk!',
+          'gold'
+        );
+      }
+
+      // Level 4 Red Carpet Corgi Herding prompt!
+      if (
+        world.level === 4 &&
+        world.todos.corgisOnCarpet < 3 &&
+        (world.todos.ringGong || world.villagers.some((u) => u.role === 'corgi' && u.followingCow))
+      ) {
+        pushProjected(
+          'corgi-carpet',
+          toThreeX(1050),
+          1.7,
+          toThreeZ(615),
+          `Lead Corgis Here! (${world.todos.corgisOnCarpet}/3)`,
+          'gold'
+        );
+      }
+
+      // Levels 3, 4, 5 Finale Stage golden prompt when disguised!
+      if (world.level >= 3 && world.gadget.costumeTaken && !world.gadget.finalePerformed) {
+        const stageText =
+          world.level === 3
+            ? 'Moo on Pier Tip for Nessie Hoax!'
+            : world.level === 4
+              ? 'Moo at Velvet Throne!'
+              : 'Moo on East Bow Launch Ramp!';
+        pushProjected(
+          'finale-stage',
+          toThreeX(world.gadget.finaleX),
+          2.6,
+          toThreeZ(world.gadget.finaleY),
+          stageText,
+          'gold'
+        );
       }
     }
 
