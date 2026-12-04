@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Home, Lock, Music, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Home, Lock, Music, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { SpeechOverlay } from './components/SpeechOverlay';
 import type { SpeechOverlayHandle } from './components/SpeechOverlay';
@@ -8,12 +8,16 @@ import { TouchControls } from './components/TouchControls';
 import { createInitialTodos, createInitialWorld, stepWorld } from './game/simulation';
 import { createThreeDiorama } from './game/threeScene';
 import type { ThreeDioramaController } from './game/threeScene';
-import type { InputState, LevelId, TodoProgress, WorldState } from './game/types';
+import type { CowSkin, InputState, LevelId, TodoProgress, WorldState } from './game/types';
 
 const LEGACY_LEVEL2_UNLOCK_KEY = 'cowmouflage_lv2_unlocked';
 const MAX_LEVEL_UNLOCK_KEY = 'cowmouflage_max_level';
+const SKIN_UNLOCK_KEY = 'cowmouflage_skin_unlocked';
+const ACTIVE_SKIN_KEY = 'cowmouflage_active_skin';
+const HARD_UNLOCK_KEY = 'cowmouflage_hard_unlocked';
+const HARD_MODE_KEY = 'cowmouflage_hard_mode';
 
-const ALL_LEVELS: LevelId[] = [1, 2, 3, 4, 5];
+const ALL_LEVELS: LevelId[] = [1, 2, 3, 4, 5, 6];
 
 const LEVEL_META: Record<
   LevelId,
@@ -39,7 +43,7 @@ const LEVEL_META: Record<
     menu: '2 · Village Fair',
     banner: 'Level 2 · The Highland Village Fair!',
     victoryTitle: 'Village Fair Thoroughly Ruffled!',
-    victorySubtitle: 'Loch Woolness Pier is now unlocked',
+    victorySubtitle: 'East Loch Gate is open! Trot through → Loch Woolness',
     lockHint: 'Unlock the East Gate in Level 1 first',
   },
   3: {
@@ -47,7 +51,7 @@ const LEVEL_META: Record<
     menu: '3 · Loch Woolness',
     banner: 'Level 3 · Loch Woolness Pier!',
     victoryTitle: 'Loch Woolness Hoax Complete!',
-    victorySubtitle: 'Castle McFluff is now unlocked',
+    victorySubtitle: 'South Castle Gate is open! Trot through → Castle McFluff',
     lockHint: 'Complete Level 2 to unlock',
   },
   4: {
@@ -62,9 +66,17 @@ const LEVEL_META: Record<
     short: 'Lv 5 · Airship',
     menu: '5 · Tartan Airship',
     banner: 'Level 5 · The Grand Tartan Airship!',
-    victoryTitle: 'The Cow Jumped Over the Moon!',
-    victorySubtitle: 'Grand Highland Legend · All 5 Levels Cleared',
+    victoryTitle: 'Cleared for Takeoff!',
+    victorySubtitle: 'Soaring straight into Level 6 · Sky Highlands!',
     lockHint: 'Complete Level 4 to unlock',
+  },
+  6: {
+    short: 'Lv 6 · Sky',
+    menu: '6 · Sky Highlands',
+    banner: 'Level 6 · Sky Highlands — Over the Moon!',
+    victoryTitle: 'The Cow Jumped Over the Moon!',
+    victorySubtitle: 'Unlocked: Starlight Moon-Cow Skin & Hard Mode!',
+    lockHint: 'Complete Level 5 to unlock',
   },
 };
 
@@ -72,7 +84,7 @@ function readMaxUnlockedLevel(): LevelId {
   try {
     const raw = window.localStorage.getItem(MAX_LEVEL_UNLOCK_KEY);
     const parsed = raw ? Number.parseInt(raw, 10) : 1;
-    let maxLvl = Number.isFinite(parsed) ? Math.min(5, Math.max(1, parsed)) : 1;
+    let maxLvl = Number.isFinite(parsed) ? Math.min(6, Math.max(1, parsed)) : 1;
     if (window.localStorage.getItem(LEGACY_LEVEL2_UNLOCK_KEY) === '1' && maxLvl < 2) {
       maxLvl = 2;
     }
@@ -82,9 +94,31 @@ function readMaxUnlockedLevel(): LevelId {
   }
 }
 
+function readBoolStorage(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readActiveSkin(unlocked: boolean): CowSkin {
+  if (!unlocked) return 'classic';
+  try {
+    return window.localStorage.getItem(ACTIVE_SKIN_KEY) === 'starlight' ? 'starlight' : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+
 export default function App() {
+  const initialSkinUnlocked = readBoolStorage(SKIN_UNLOCK_KEY);
+  const initialHardUnlocked = readBoolStorage(HARD_UNLOCK_KEY);
+  const initialSkin = readActiveSkin(initialSkinUnlocked);
+  const initialHardMode = initialHardUnlocked && readBoolStorage(HARD_MODE_KEY);
+
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const worldRef = useRef<WorldState>(createInitialWorld(false, 1));
+  const worldRef = useRef<WorldState>(createInitialWorld(false, 1, initialHardMode, initialSkin));
   const dioramaRef = useRef<ThreeDioramaController | null>(null);
   const speechOverlayRef = useRef<SpeechOverlayHandle | null>(null);
 
@@ -100,6 +134,14 @@ export default function App() {
   const [started, setStarted] = useState(false);
   const [level, setLevel] = useState<LevelId>(1);
   const [maxUnlockedLevel, setMaxUnlockedLevel] = useState<LevelId>(readMaxUnlockedLevel);
+  const [skinUnlocked, setSkinUnlocked] = useState<boolean>(initialSkinUnlocked);
+  const [cowSkin, setCowSkin] = useState<CowSkin>(initialSkin);
+  const [hardUnlocked, setHardUnlocked] = useState<boolean>(initialHardUnlocked);
+  const [hardMode, setHardMode] = useState<boolean>(initialHardMode);
+  const cowSkinRef = useRef<CowSkin>(initialSkin);
+  const hardModeRef = useRef<boolean>(initialHardMode);
+  const skinUnlockedRef = useRef<boolean>(initialSkinUnlocked);
+
   const [muted, setMuted] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [cowmouflaged, setCowmouflaged] = useState(false);
@@ -108,6 +150,8 @@ export default function App() {
   const [victorySeconds, setVictorySeconds] = useState<number | null>(null);
   const [levelBanner, setLevelBanner] = useState<string | null>(null);
   const [caughtNotice, setCaughtNotice] = useState<{ reason: string; count: number } | null>(null);
+  const [transitionFade, setTransitionFade] = useState(false);
+  const transitioningRef = useRef(false);
 
   useEffect(() => {
     const check = () => {
@@ -135,7 +179,7 @@ export default function App() {
     };
   }, []);
 
-  // Keep Scottish folk soundtrack synced to Main Menu / Levels 1-5
+  // Keep Scottish folk soundtrack synced to Main Menu / Levels 1-6
   useEffect(() => {
     if (!started) {
       soundEngine.setMusicTrack('menu');
@@ -147,6 +191,7 @@ export default function App() {
       3: 'level3',
       4: 'level4',
       5: 'level5',
+      6: 'level6',
     } as const;
     soundEngine.setMusicTrack(trackMap[level]);
   }, [started, level]);
@@ -180,6 +225,63 @@ export default function App() {
     });
   }, []);
 
+  const unlockLevel6Rewards = useCallback(() => {
+    const firstTime = !skinUnlockedRef.current;
+    skinUnlockedRef.current = true;
+    setSkinUnlocked(true);
+    setHardUnlocked(true);
+    try {
+      window.localStorage.setItem(SKIN_UNLOCK_KEY, '1');
+      window.localStorage.setItem(HARD_UNLOCK_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    if (firstTime) {
+      cowSkinRef.current = 'starlight';
+      setCowSkin('starlight');
+      worldRef.current.cowSkin = 'starlight';
+      try {
+        window.localStorage.setItem(ACTIVE_SKIN_KEY, 'starlight');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  const handleSelectSkin = useCallback(
+    (nextSkin: CowSkin) => {
+      soundEngine.unlock();
+      if (nextSkin === 'starlight' && !skinUnlocked) return;
+      cowSkinRef.current = nextSkin;
+      setCowSkin(nextSkin);
+      worldRef.current.cowSkin = nextSkin;
+      soundEngine.playDressUp();
+      try {
+        window.localStorage.setItem(ACTIVE_SKIN_KEY, nextSkin);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [skinUnlocked]
+  );
+
+  const handleSelectHardMode = useCallback(
+    (nextHard: boolean) => {
+      soundEngine.unlock();
+      if (nextHard && !hardUnlocked) return;
+      hardModeRef.current = nextHard;
+      setHardMode(nextHard);
+      worldRef.current.hardMode = nextHard;
+      soundEngine.playTaskCheck();
+      try {
+        window.localStorage.setItem(HARD_MODE_KEY, nextHard ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [hardUnlocked]
+  );
+
   const switchLevel = useCallback(
     (nextLevel: LevelId, playFanfare = false, autoStart = true) => {
       soundEngine.unlock();
@@ -188,7 +290,7 @@ export default function App() {
       } else {
         soundEngine.playReset();
       }
-      const fresh = createInitialWorld(autoStart, nextLevel);
+      const fresh = createInitialWorld(autoStart, nextLevel, hardModeRef.current, cowSkinRef.current);
       worldRef.current = fresh;
       dioramaRef.current?.rebuildForWorld(fresh);
       speechOverlayRef.current?.update([]);
@@ -199,23 +301,39 @@ export default function App() {
       setCaughtNotice(null);
       setTodos(createInitialTodos(nextLevel));
       if (autoStart) {
-        showTempBanner(LEVEL_META[nextLevel].banner);
+        showTempBanner(
+          hardModeRef.current
+            ? `${LEVEL_META[nextLevel].banner} (Hard Mode)`
+            : LEVEL_META[nextLevel].banner
+        );
       }
     },
     [showTempBanner]
   );
 
-  const unlockAndEnterLevel2 = useCallback(() => {
-    unlockUpTo(2);
-    switchLevel(2, true, true);
-  }, [unlockUpTo, switchLevel]);
+  const unlockAndEnterNextLevel = useCallback(
+    (nextLevel: LevelId) => {
+      if (transitioningRef.current) return;
+      transitioningRef.current = true;
+      unlockUpTo(nextLevel);
+      setTransitionFade(true);
+      window.setTimeout(() => {
+        switchLevel(nextLevel, true, true);
+        window.setTimeout(() => {
+          setTransitionFade(false);
+          transitioningRef.current = false;
+        }, 180);
+      }, 260);
+    },
+    [unlockUpTo, switchLevel]
+  );
 
   const handleMenuSelectLevel = useCallback(
     (nextLevel: LevelId) => {
       soundEngine.unlock();
       if (nextLevel > maxUnlockedLevel) return;
       if (worldRef.current.level === nextLevel) return;
-      const preview = createInitialWorld(false, nextLevel);
+      const preview = createInitialWorld(false, nextLevel, hardModeRef.current, cowSkinRef.current);
       worldRef.current = preview;
       dioramaRef.current?.rebuildForWorld(preview);
       speechOverlayRef.current?.update([]);
@@ -229,7 +347,7 @@ export default function App() {
     soundEngine.unlock();
     const targetLevel: LevelId =
       worldRef.current.level <= maxUnlockedLevel ? worldRef.current.level : 1;
-    const fresh = createInitialWorld(true, targetLevel);
+    const fresh = createInitialWorld(true, targetLevel, hardModeRef.current, cowSkinRef.current);
     worldRef.current = fresh;
     dioramaRef.current?.rebuildForWorld(fresh);
     speechOverlayRef.current?.update([]);
@@ -240,13 +358,22 @@ export default function App() {
     setCaughtNotice(null);
     setTodos(createInitialTodos(targetLevel));
     soundEngine.playMoo(false);
-    showTempBanner(LEVEL_META[targetLevel].banner);
+    showTempBanner(
+      hardModeRef.current
+        ? `${LEVEL_META[targetLevel].banner} (Hard Mode)`
+        : LEVEL_META[targetLevel].banner
+    );
   }, [showTempBanner, maxUnlockedLevel]);
 
   const handleReturnToMenu = useCallback(() => {
     soundEngine.unlock();
     soundEngine.playReset();
-    const preview = createInitialWorld(false, worldRef.current.level);
+    const preview = createInitialWorld(
+      false,
+      worldRef.current.level,
+      hardModeRef.current,
+      cowSkinRef.current
+    );
     worldRef.current = preview;
     dioramaRef.current?.rebuildForWorld(preview);
     speechOverlayRef.current?.update([]);
@@ -398,11 +525,24 @@ export default function App() {
         onTodosChange: (next) => setTodos(next),
         onVictory: (secs, completedLevel) => {
           setVictorySeconds(secs);
-          if (completedLevel < 5) {
+          if (completedLevel < 6) {
             unlockUpTo((completedLevel + 1) as LevelId);
+          } else if (completedLevel === 6) {
+            unlockLevel6Rewards();
           }
         },
-        onEnterLevel2: () => unlockAndEnterLevel2(),
+        onEnterNextLevel: (nextLvl) => unlockAndEnterNextLevel(nextLvl),
+        onTransitionStart: (mode) => {
+          if (mode === 'castle_to_airship') {
+            unlockUpTo(5);
+            showTempBanner('Hoisting up to the Grand Tartan Airship!');
+          } else if (mode === 'airship_takeoff') {
+            unlockUpTo(6);
+            showTempBanner('Cleared for Takeoff! Flying into the Sky Highlands!');
+          } else if (mode === 'moon_leap') {
+            showTempBanner('The Cow Jumped Over the Moon!');
+          }
+        },
         onCaught: (reason, count) => showCaughtNotice(reason, count),
       });
 
@@ -430,11 +570,11 @@ export default function App() {
       diorama.dispose();
       dioramaRef.current = null;
     };
-  }, [unlockAndEnterLevel2, unlockUpTo, showCaughtNotice]);
+  }, [unlockAndEnterNextLevel, unlockUpTo, unlockLevel6Rewards, showCaughtNotice, showTempBanner]);
 
-  const nextLevelId = level < 5 ? ((level + 1) as LevelId) : null;
+  const nextLevelId = level < 6 ? ((level + 1) as LevelId) : null;
   const currentMeta = LEVEL_META[level];
-  const nextLockedLevel = maxUnlockedLevel < 5 ? ((maxUnlockedLevel + 1) as LevelId) : null;
+  const nextLockedLevel = maxUnlockedLevel < 6 ? ((maxUnlockedLevel + 1) as LevelId) : null;
 
   return (
     <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#e7d8bc]">
@@ -477,6 +617,7 @@ export default function App() {
                 className="felt-card felt-stitch-border min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
               >
                 {currentMeta.short}
+                {hardMode ? ' · Hard' : ''}
               </button>
             )}
 
@@ -561,7 +702,8 @@ export default function App() {
                 {currentMeta.victoryTitle}
               </p>
               <p className="text-xs font-medium text-[#6e523a] tabular-nums">
-                Completed in {victorySeconds.toFixed(1)}s · {currentMeta.victorySubtitle}
+                Completed in {victorySeconds.toFixed(1)}s{hardMode ? ' (Hard Mode)' : ''} ·{' '}
+                {currentMeta.victorySubtitle}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -583,13 +725,27 @@ export default function App() {
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => switchLevel(1, false, true)}
-                  className="felt-button-amber min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#fff8eb] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
-                >
-                  Play Again
-                </button>
+                <>
+                  {!hardMode && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectHardMode(true);
+                        switchLevel(1, false, true);
+                      }}
+                      className="felt-button-amber min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#fff8eb] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
+                    >
+                      Try Hard Mode →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleReturnToMenu}
+                    className="felt-card felt-stitch-border min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#432a18]"
+                  >
+                    Menu
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -613,13 +769,12 @@ export default function App() {
               Hide in the felt, startle the locals, ruffle the Highlands.
             </p>
 
-            {/* 5-Level Sequential Selector (Levels unlock in order 1 -> 2 -> 3 -> 4 -> 5) */}
+            {/* 6-Level Sequential Selector (Levels unlock in order 1 -> 6) */}
             <div className="mt-4 grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-[#e3d4b8]/75 border border-[#8c6b47]/25">
               {ALL_LEVELS.map((lvl) => {
                 const unlocked = lvl <= maxUnlockedLevel;
                 const active = level === lvl;
                 const meta = LEVEL_META[lvl];
-                const isAirshipFinale = lvl === 5;
                 return (
                   <button
                     key={lvl}
@@ -627,9 +782,7 @@ export default function App() {
                     disabled={!unlocked}
                     onClick={() => handleMenuSelectLevel(lvl)}
                     title={unlocked ? meta.banner : meta.lockHint}
-                    className={`min-h-[44px] rounded-lg px-2.5 py-2 text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
-                      isAirshipFinale ? 'col-span-2' : ''
-                    } ${
+                    className={`min-h-[42px] rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
                       !unlocked
                         ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
                         : active
@@ -643,19 +796,104 @@ export default function App() {
                 );
               })}
             </div>
-            {nextLockedLevel && (
+
+            {/* Unlockable Skin & Hard Mode Selectors (Reward for beating Level 6!) */}
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+              <div className="p-1 rounded-xl bg-[#e3d4b8]/70 border border-[#8c6b47]/20 flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSkin('classic')}
+                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap ${
+                    cowSkin === 'classic'
+                      ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
+                      : 'text-[#6c5138] hover:text-[#3b2515]'
+                  }`}
+                >
+                  Classic
+                </button>
+                <button
+                  type="button"
+                  disabled={!skinUnlocked}
+                  onClick={() => handleSelectSkin('starlight')}
+                  title={
+                    skinUnlocked
+                      ? 'Starlight Moon-Cow Skin'
+                      : 'Beat Level 6 to unlock Starlight Moon-Cow Skin'
+                  }
+                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
+                    !skinUnlocked
+                      ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
+                      : cowSkin === 'starlight'
+                        ? 'bg-[#2a3361] text-[#ffe07d] shadow-sm'
+                        : 'text-[#6c5138] hover:text-[#3b2515]'
+                  }`}
+                >
+                  {skinUnlocked ? (
+                    <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Starlight</span>
+                </button>
+              </div>
+
+              <div className="p-1 rounded-xl bg-[#e3d4b8]/70 border border-[#8c6b47]/20 flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleSelectHardMode(false)}
+                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap ${
+                    !hardMode
+                      ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
+                      : 'text-[#6c5138] hover:text-[#3b2515]'
+                  }`}
+                >
+                  Normal
+                </button>
+                <button
+                  type="button"
+                  disabled={!hardUnlocked}
+                  onClick={() => handleSelectHardMode(true)}
+                  title={
+                    hardUnlocked
+                      ? 'Hard Mode: Faster patrols & wider vision cones'
+                      : 'Beat Level 6 to unlock Hard Mode'
+                  }
+                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
+                    !hardUnlocked
+                      ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
+                      : hardMode
+                        ? 'bg-[#a62d24] text-[#fff8eb] shadow-sm'
+                        : 'text-[#6c5138] hover:text-[#3b2515]'
+                  }`}
+                >
+                  {hardUnlocked ? (
+                    <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Hard</span>
+                </button>
+              </div>
+            </div>
+
+            {nextLockedLevel ? (
               <p className="mt-1.5 text-[11px] font-medium text-[#7b5d42]">
                 {LEVEL_META[nextLockedLevel].lockHint} to open {LEVEL_META[nextLockedLevel].menu}
               </p>
-            )}
+            ) : !skinUnlocked ? (
+              <p className="mt-1.5 text-[11px] font-medium text-[#7b5d42]">
+                Beat Level 6 to unlock Starlight Skin &amp; Hard Mode
+              </p>
+            ) : null}
 
             {/* Primary Play CTA */}
             <button
               type="button"
               onClick={handlePlayFromMenu}
-              className="mt-4 w-full min-h-[50px] felt-button-amber rounded-xl px-6 py-3 font-storybook font-bold text-lg text-[#fff8eb] tracking-wide whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
+              className="mt-3.5 w-full min-h-[50px] felt-button-amber rounded-xl px-6 py-3 font-storybook font-bold text-lg text-[#fff8eb] tracking-wide whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
             >
               Play {currentMeta.short}
+              {hardMode ? ' (Hard)' : ''}
             </button>
 
             {/* Clean Audio Row + Controls Summary */}
@@ -710,22 +948,49 @@ export default function App() {
       {started && !isTouchOrCompact && (
         <div className="pointer-events-none fixed bottom-3 inset-x-0 z-20 flex justify-center">
           <p className="text-xs font-semibold text-[#fff6e4] drop-shadow-[0_1px_3px_rgba(32,20,10,0.85)] tracking-wide">
-            WASD / Arrows · Trot
-            <span aria-hidden="true" className="mx-2 opacity-65">
-              ·
-            </span>
-            Shift / E · Headbutt
-            <span aria-hidden="true" className="mx-2 opacity-65">
-              ·
-            </span>
-            Space · Moo &amp; Flick
-            <span aria-hidden="true" className="mx-2 opacity-65">
-              ·
-            </span>
-            Stand still in cover · Cowmouflage
+            {level === 6 ? (
+              <>
+                WASD / Arrows · Fly
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Shift / E · Barrel-Roll Boost
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Space · Sky-Moo
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Hover in Cloud · Cloud-mouflage
+              </>
+            ) : (
+              <>
+                WASD / Arrows · Trot
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Shift / E · Headbutt
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Space · Moo &amp; Flick
+                <span aria-hidden="true" className="mx-2 opacity-65">
+                  ·
+                </span>
+                Stand still in cover · Cowmouflage
+              </>
+            )}
           </p>
         </div>
       )}
+      {/* Cozy Cream-Sky Level Transition Fade Overlay */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none fixed inset-0 z-50 bg-[#f6ecd8] transition-opacity duration-300 ${
+          transitionFade ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </main>
   );
 }

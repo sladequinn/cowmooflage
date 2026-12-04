@@ -19,6 +19,7 @@ const LEVEL_TITLES: Record<TodoProgress['level'], string> = {
   3: 'Loch To-Do',
   4: 'Castle To-Do',
   5: 'Airship To-Do',
+  6: 'Sky To-Do',
 };
 
 const FINALE_TITLES: Record<TodoProgress['level'], string> = {
@@ -26,7 +27,8 @@ const FINALE_TITLES: Record<TodoProgress['level'], string> = {
   2: '',
   3: 'Nessie Hoax Finale',
   4: 'Royal Decree Finale',
-  5: 'Cow Over the Moon',
+  5: 'Takeoff to the Skies',
+  6: 'Over the Moon Finale',
 };
 
 export function TodoCloth({ todos }: TodoClothProps) {
@@ -75,7 +77,7 @@ export function TodoCloth({ todos }: TodoClothProps) {
             },
             {
               id: 'pumpkinCarpet',
-              label: 'Roll a pumpkin to Judge’s Carpet',
+              label: 'Roll Giant Pumpkin to Judge’s Carpet',
               done: todos.pumpkinOnTable,
             },
             {
@@ -135,28 +137,51 @@ export function TodoCloth({ todos }: TodoClothProps) {
                   done: todos.knockLadyWig,
                 },
               ]
-            : [
-                {
-                  id: 'foghorn',
-                  label: 'Blast the North Airship Foghorn',
-                  done: todos.blastFoghorn,
-                },
-                {
-                  id: 'clocksheep',
-                  label: `Overwind 3 Clockwork Sheep (${Math.min(3, todos.clockSheepWound)}/3)`,
-                  done: todos.clockSheepWound >= 3,
-                },
-                {
-                  id: 'sandbags',
-                  label: `Drop 3 sandbags in Center Hatch (${Math.min(3, todos.sandbagsDropped)}/3)`,
-                  done: todos.sandbagsDropped >= 3,
-                },
-                {
-                  id: 'megaShortbread',
-                  label: 'Drop Mega Shortbread in Hatch',
-                  done: todos.launchMegaShortbread,
-                },
-              ];
+            : todos.level === 5
+              ? [
+                  {
+                    id: 'foghorn',
+                    label: 'Blast the North Airship Foghorn',
+                    done: todos.blastFoghorn,
+                  },
+                  {
+                    id: 'clocksheep',
+                    label: `Overwind 3 Clockwork Sheep (${Math.min(3, todos.clockSheepWound)}/3)`,
+                    done: todos.clockSheepWound >= 3,
+                  },
+                  {
+                    id: 'sandbags',
+                    label: `Drop 3 sandbags down Center Hole (${Math.min(3, todos.sandbagsDropped)}/3)`,
+                    done: todos.sandbagsDropped >= 3,
+                  },
+                  {
+                    id: 'megaShortbread',
+                    label: 'Drop Mega Shortbread down Hole',
+                    done: todos.launchMegaShortbread,
+                  },
+                ]
+              : [
+                  {
+                    id: 'skyRings',
+                    label: `Fly through 5 Golden Sky Rings (${Math.min(5, todos.skyRingsPassed)}/5)`,
+                    done: todos.skyRingsPassed >= 5,
+                  },
+                  {
+                    id: 'skyBalloons',
+                    label: `Bump 3 Tartan Balloons (${Math.min(3, todos.balloonsBumped)}/3)`,
+                    done: todos.balloonsBumped >= 3,
+                  },
+                  {
+                    id: 'ambushBaron',
+                    label: 'Ambush Sky-Baron from a Cloud',
+                    done: todos.ambushSkyBaron,
+                  },
+                  {
+                    id: 'skyBell',
+                    label: 'Ring the North Brass Sky-Bell',
+                    done: todos.ringSkyBell,
+                  },
+                ];
 
   const finaleRows: TodoRow[] =
     todos.level === 1 && todos.finaleUnlocked
@@ -225,7 +250,16 @@ export function TodoCloth({ todos }: TodoClothProps) {
                   highlight: todos.wearAviator && !todos.skyFinale,
                 },
               ]
-            : [];
+            : todos.level === 6 && todos.finaleUnlocked
+              ? [
+                  {
+                    id: 'moonLeap',
+                    label: 'Soar & Moo at the East Harvest Moon!',
+                    done: todos.moonLeapFinale,
+                    highlight: !todos.moonLeapFinale,
+                  },
+                ]
+              : [];
 
   const allRows = [...coreRows, ...finaleRows];
   const doneCount = allRows.filter((r) => r.done).length;

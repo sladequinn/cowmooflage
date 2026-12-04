@@ -1,10 +1,13 @@
 import { soundEngine } from '../audio/soundEngine';
 import type {
+  CowSkin,
   DustMote,
   FencePost,
   InputState,
   LevelId,
   Particle,
+  SkyBalloon,
+  SkyRing,
   TodoProgress,
   VeggieProp,
   VillagerState,
@@ -70,6 +73,12 @@ export function createInitialTodos(level: LevelId): TodoProgress {
     launchMegaShortbread: false,
     wearAviator: false,
     skyFinale: false,
+    // Level 6 — Sky Highlands (Flying Cow Over the Moon!)
+    skyRingsPassed: 0,
+    balloonsBumped: 0,
+    ambushSkyBaron: false,
+    ringSkyBell: false,
+    moonLeapFinale: false,
   };
 }
 
@@ -90,7 +99,12 @@ function createDefaultGadget(): WorldState['gadget'] {
   };
 }
 
-export function createInitialWorld(started = false, level: LevelId = 1): WorldState {
+export function createInitialWorld(
+  started = false,
+  level: LevelId = 1,
+  hardMode = false,
+  cowSkin: CowSkin = 'classic'
+): WorldState {
   const dustMotes: DustMote[] = [];
   for (let i = 0; i < 48; i++) {
     dustMotes.push({
@@ -104,10 +118,27 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
     });
   }
 
-  if (level === 2) return createLevel2World(started, dustMotes);
-  if (level === 3) return createLevel3World(started, dustMotes);
-  if (level === 4) return createLevel4World(started, dustMotes);
-  if (level === 5) return createLevel5World(started, dustMotes);
+  let world: WorldState;
+  if (level === 2) {
+    world = createLevel2World(started, dustMotes);
+  } else if (level === 3) {
+    world = createLevel3World(started, dustMotes);
+  } else if (level === 4) {
+    world = createLevel4World(started, dustMotes);
+  } else if (level === 5) {
+    world = createLevel5World(started, dustMotes);
+  } else if (level === 6) {
+    world = createLevel6World(started, dustMotes);
+  } else {
+    world = createLevel1World(started, dustMotes);
+  }
+
+  world.hardMode = hardMode;
+  world.cowSkin = cowSkin;
+  return world;
+}
+
+function createLevel1World(started: boolean, dustMotes: DustMote[]): WorldState {
 
   // ── LEVEL 1: THE SCOTTISH COTTAGE YARD ─────────────────────────────────────
   const cottage = {
@@ -294,6 +325,7 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
       disguisedAsMissus: false,
       disguise: 'none',
       hasGateKey: false,
+      flightZ: 0,
     },
     farmer: {
       x: farmerStart.x,
@@ -320,6 +352,7 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
       sweatTimer: 0,
       calloutText: null,
       calloutTimer: 0,
+      dismayedOnce: false,
     },
     tin: {
       x: farmerStart.x + 20,
@@ -354,6 +387,13 @@ export function createInitialWorld(started = false, level: LevelId = 1): WorldSt
     caughtTimer: 0,
     caughtCount: 0,
     caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings: [],
+    skyBalloons: [],
   };
 }
 
@@ -486,13 +526,27 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     { id: 'lt8', x: 215, y: 1125, scale: 1.04, kind: 'pine' as const, phase: 3.4, shiver: 0 },
   ];
 
-  // Prize Giant Pumpkins on the East Market Patch — roll one onto the West Judge Carpet!
+  // ONE Colossal Giant Prize Pumpkin on the East Market Patch — slowly roll it onto the West Judge Carpet!
   const veggies: VeggieProp[] = [
-    { id: 'pump-1', kind: 'pumpkin', x: 1615, y: 635, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.1, vrot: 0, inPond: false, bobPhase: 0.1 },
-    { id: 'pump-2', kind: 'pumpkin', x: 1735, y: 645, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.15, vrot: 0, inPond: false, bobPhase: 1.2 },
-    { id: 'pump-3', kind: 'pumpkin', x: 1630, y: 760, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.08, vrot: 0, inPond: false, bobPhase: 2.3 },
-    { id: 'pump-4', kind: 'pumpkin', x: 1760, y: 765, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.12, vrot: 0, inPond: false, bobPhase: 3.4 },
-    { id: 'l2-cab-1', kind: 'cabbage', x: 1835, y: 695, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.04, vrot: 0, inPond: false, bobPhase: 0.7 },
+    {
+      id: 'pump-giant',
+      kind: 'pumpkin',
+      giant: true,
+      x: 1680,
+      y: 695,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rot: 0,
+      vrot: 0,
+      rollAngle: 0,
+      rollHeading: Math.PI,
+      inPond: false,
+      bobPhase: 0,
+    },
+    { id: 'l2-cab-1', kind: 'cabbage', x: 1825, y: 625, z: 0, vx: 0, vy: 0, vz: 0, rot: 0.04, vrot: 0, inPond: false, bobPhase: 0.7 },
+    { id: 'l2-cab-2', kind: 'cabbage', x: 1825, y: 765, z: 0, vx: 0, vy: 0, vz: 0, rot: -0.08, vrot: 0, inPond: false, bobPhase: 1.9 },
   ];
 
   // Square Promenade looping all the way around the Central Wishing Fountain!
@@ -519,7 +573,8 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     screenShake: 0,
     cottage,
     clothesline,
-    gate: { x: 1050, y: WALL_MAX_Y, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    // Locked East Loch Trail Exit Gate — swings open once all 5 Fair tasks are complete!
+    gate: { x: WALL_MAX_X, y: 965, unlocked: false, openProgress: 0, hintTimer: 0, enteredNextLevel: false },
     key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
     bandstand,
     gadget,
@@ -557,6 +612,7 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       disguisedAsMissus: true, // Arrives at the Village Fair proudly wearing Mrs. McWool's bonnet!
       disguise: 'missus',
       hasGateKey: false,
+      flightZ: 0,
     },
     farmer: {
       x: judgeStart.x,
@@ -583,6 +639,7 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
       sweatTimer: 0,
       calloutText: 'Welcome to the Fair Square!',
       calloutTimer: 2.3,
+      dismayedOnce: false,
     },
     tin: {
       x: judgeStart.x + 20,
@@ -619,6 +676,13 @@ function createLevel2World(started: boolean, dustMotes: DustMote[]): WorldState 
     caughtTimer: 0,
     caughtCount: 0,
     caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings: [],
+    skyBalloons: [],
   };
 }
 
@@ -664,6 +728,7 @@ function createLevel3World(started: boolean, dustMotes: DustMote[]): WorldState 
   const hideSpots = [
     { id: 'l3-rope-1', kind: 'rope' as const, x: 755, y: 445, rx: 48, ry: 28, wobble: 0 },
     { id: 'l3-heather-1', kind: 'heather' as const, x: 1145, y: 410, rx: 50, ry: 29, wobble: 0 },
+    { id: 'l3-rope-pier', kind: 'rope' as const, x: 1155, y: 620, rx: 46, ry: 27, wobble: 0 },
     { id: 'l3-rope-2', kind: 'rope' as const, x: 895, y: 715, rx: 48, ry: 28, wobble: 0 },
     { id: 'l3-heather-2', kind: 'heather' as const, x: 1175, y: 855, rx: 50, ry: 29, wobble: 0 },
     { id: 'l3-rope-3', kind: 'rope' as const, x: 645, y: 845, rx: 48, ry: 28, wobble: 0 },
@@ -724,7 +789,8 @@ function createLevel3World(started: boolean, dustMotes: DustMote[]): WorldState 
       sweaterX: 0, sweaterY: 0, sweaterZ: 0, sweaterVx: 0, sweaterVy: 0, sweaterVz: 0,
       sweaterRot: 0, sweaterVrot: 0, pulledOnce: true, dressHanging: false,
     },
-    gate: { x: WALL_MIN_X, y: 690, unlocked: true, openProgress: 1, hintTimer: 0, enteredNextLevel: false },
+    // Locked South Castle Road Exit Gate — swings open once Loch Woolness Hoax is complete!
+    gate: { x: 920, y: WALL_MAX_Y, unlocked: false, openProgress: 0, hintTimer: 0, enteredNextLevel: false },
     key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
     bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
     gadget,
@@ -741,12 +807,14 @@ function createLevel3World(started: boolean, dustMotes: DustMote[]): WorldState 
       walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
       chargeCooldown: 0, chargeDirX: 1, chargeDirY: 0, cowmouflaged: false, hideKind: null,
       hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+      flightZ: 0,
     },
     farmer: {
       x: start.x, y: start.y, vx: 0, vy: 0, facing: -1, yaw: Math.PI, visualFlip: -1, lookAngle: Math.PI,
       mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 2, walkCycle: 0,
       stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
       peekTimer: 0, sweatTimer: 0, calloutText: 'No monsters on MY loch!', calloutTimer: 2.5,
+      dismayedOnce: false,
     },
     tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
     cap: { x: start.x, y: start.y, z: 56, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
@@ -758,6 +826,13 @@ function createLevel3World(started: boolean, dustMotes: DustMote[]): WorldState 
     caughtTimer: 0,
     caughtCount: 0,
     caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings: [],
+    skyBalloons: [],
   };
 }
 
@@ -890,12 +965,14 @@ function createLevel4World(started: boolean, dustMotes: DustMote[]): WorldState 
       walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
       chargeCooldown: 0, chargeDirX: 0, chargeDirY: -1, cowmouflaged: false, hideKind: null,
       hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+      flightZ: 0,
     },
     farmer: {
       x: start.x, y: start.y, vx: 0, vy: 0, facing: 1, yaw: 0, visualFlip: 1, lookAngle: 0,
       mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 1, walkCycle: 0,
       stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
       peekTimer: 0, sweatTimer: 0, calloutText: 'Pinkies up! Keep out the riff-raff!', calloutTimer: 2.5,
+      dismayedOnce: false,
     },
     tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
     cap: { x: start.x, y: start.y, z: 58, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
@@ -907,6 +984,13 @@ function createLevel4World(started: boolean, dustMotes: DustMote[]): WorldState 
     caughtTimer: 0,
     caughtCount: 0,
     caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings: [],
+    skyBalloons: [],
   };
 }
 
@@ -1030,14 +1114,16 @@ function createLevel5World(started: boolean, dustMotes: DustMote[]): WorldState 
       walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
       chargeCooldown: 0, chargeDirX: 1, chargeDirY: 0, cowmouflaged: false, hideKind: null,
       hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'none', hasGateKey: false,
+      flightZ: 0,
     },
     farmer: {
       x: start.x, y: start.y, vx: 0, vy: 0, facing: -1, yaw: Math.PI, visualFlip: -1, lookAngle: Math.PI,
       mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 2, walkCycle: 0,
       stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: true, hasCap: true, insideCottage: false,
       peekTimer: 0, sweatTimer: 0, calloutText: 'Full steam! Mind the sky hatch!', calloutTimer: 2.5,
+      dismayedOnce: false,
     },
-    tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
+    tin: { x: start.x + 20, y: start.y, z: 26, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0, dropDepth: 0, dropVel: 0 },
     cap: { x: start.x, y: start.y, z: 56, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
     particles: [],
     villagers,
@@ -1047,6 +1133,176 @@ function createLevel5World(started: boolean, dustMotes: DustMote[]): WorldState 
     caughtTimer: 0,
     caughtCount: 0,
     caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings: [],
+    skyBalloons: [],
+  };
+}
+
+/** LEVEL 6: SKY HIGHLANDS — FLYING COW OVER THE HARVEST MOON! */
+function createLevel6World(started: boolean, dustMotes: DustMote[]): WorldState {
+  // Off-map dummy cottage & pond so aerial arena is 100% open sky!
+  const cottage = { x: -600, y: -600, w: 0, h: 0, porchY: -600, porchH: 0, doorOpen: 0 };
+  const garden = { x: -600, y: -600, w: 0, h: 0 };
+  const pond = {
+    x: -600,
+    y: -600,
+    rx: 1,
+    ry: 1,
+    dock: { x: -600, y: -600, w: 0, h: 0 },
+  };
+
+  // North Cloud-Spire Brass Sky-Bell + East Harvest Moon Archway Finale!
+  const gadget: WorldState['gadget'] = {
+    x: 1050,
+    y: 245,
+    wobble: 0,
+    activated: false,
+    costumeX: -600,
+    costumeY: -600,
+    costumeTaken: true, // Angus spawns wearing Aviator Biplane Wings!
+    finaleX: 1755,
+    finaleY: 700,
+    finalePerformed: false,
+    deckTilt: 0,
+    deckTiltVel: 0,
+  };
+
+  // 6 Fluffy Sky Cloud Banks for mid-air Cloud-mouflage!
+  const hideSpots = [
+    { id: 'l6-cl-1', kind: 'cloud' as const, x: 560, y: 485, rx: 64, ry: 40, wobble: 0 },
+    { id: 'l6-cl-2', kind: 'cloud' as const, x: 1050, y: 540, rx: 66, ry: 42, wobble: 0 },
+    { id: 'l6-cl-3', kind: 'cloud' as const, x: 1475, y: 445, rx: 64, ry: 40, wobble: 0 },
+    { id: 'l6-cl-4', kind: 'cloud' as const, x: 640, y: 945, rx: 64, ry: 40, wobble: 0 },
+    { id: 'l6-cl-5', kind: 'cloud' as const, x: 1120, y: 880, rx: 66, ry: 42, wobble: 0 },
+    { id: 'l6-cl-6', kind: 'cloud' as const, x: 1500, y: 965, rx: 64, ry: 40, wobble: 0 },
+  ];
+
+  // 5 Golden Sky Rings forming a sweeping Highland sky-slalom loop!
+  const skyRings: SkyRing[] = [
+    { id: 'ring-1', x: 680, y: 365, yaw: 0.45, passed: false, spinBoost: 0 },
+    { id: 'ring-2', x: 1320, y: 350, yaw: -0.35, passed: false, spinBoost: 0 },
+    { id: 'ring-3', x: 1540, y: 695, yaw: Math.PI * 0.5, passed: false, spinBoost: 0 },
+    { id: 'ring-4', x: 1310, y: 1060, yaw: 0.35, passed: false, spinBoost: 0 },
+    { id: 'ring-5', x: 690, y: 1060, yaw: -0.45, passed: false, spinBoost: 0 },
+  ];
+
+  // 3 Tartan / Floral / Teal Hot-Air Balloons bobbing across the sky!
+  const skyBalloons: SkyBalloon[] = [
+    {
+      id: 'balloon-1',
+      x: 825,
+      y: 665,
+      homeX: 825,
+      homeY: 665,
+      vx: 0,
+      vy: 0,
+      bumped: false,
+      wobble: 0,
+      bobPhase: 0.4,
+      colorIndex: 0,
+    },
+    {
+      id: 'balloon-2',
+      x: 1280,
+      y: 665,
+      homeX: 1280,
+      homeY: 665,
+      vx: 0,
+      vy: 0,
+      bumped: false,
+      wobble: 0,
+      bobPhase: 2.1,
+      colorIndex: 1,
+    },
+    {
+      id: 'balloon-3',
+      x: 1040,
+      y: 1095,
+      homeX: 1040,
+      homeY: 1095,
+      vx: 0,
+      vy: 0,
+      bumped: false,
+      wobble: 0,
+      bobPhase: 4.0,
+      colorIndex: 2,
+    },
+  ];
+
+  // Baron Von Wool's sweeping aerial patrol circuit in his Red-Tartan Biplane!
+  const patrolWaypoints = [
+    { x: 635, y: 455 },
+    { x: 1465, y: 455 },
+    { x: 1485, y: 945 },
+    { x: 635, y: 945 },
+  ];
+
+  const start = { x: 1465, y: 455 };
+
+  return {
+    level: 6,
+    width: WORLD_W,
+    height: WORLD_H,
+    time: 0,
+    elapsedPlayTime: 0,
+    started,
+    victory: false,
+    victoryTime: null,
+    screenShake: 0,
+    cottage,
+    clothesline: {
+      leftX: 0, rightX: 0, y: 0, sway: 0, sweaterHanging: false,
+      sweaterX: 0, sweaterY: 0, sweaterZ: 0, sweaterVx: 0, sweaterVy: 0, sweaterVz: 0,
+      sweaterRot: 0, sweaterVrot: 0, pulledOnce: true, dressHanging: false,
+    },
+    gate: { x: WALL_MAX_X, y: 700, unlocked: false, openProgress: 0, hintTimer: 0, enteredNextLevel: false },
+    key: { visible: false, carriedByCow: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0 },
+    bandstand: { x: 0, y: 0, drumWobble: 0, crashedOnce: false },
+    gadget,
+    garden,
+    pond,
+    hideSpots,
+    trees: [],
+    fencePosts: [],
+    veggies: [],
+    dustMotes,
+    patrolWaypoints,
+    cow: {
+      x: 365, y: 700, vx: 0, vy: 0, facing: 1, yaw: 0, moveDirX: 1, moveDirY: 0, visualFlip: 1,
+      walkCycle: 0, stepTimer: 0, stillTime: 0, mooTimer: 0, mooCooldown: 0, chargeTimer: 0,
+      chargeCooldown: 0, chargeDirX: 1, chargeDirY: 0, cowmouflaged: false, hideKind: null,
+      hideSpotId: null, shooPushTimer: 0, disguisedAsMissus: false, disguise: 'aviator', hasGateKey: false,
+      flightZ: 58, bankAngle: 0, barrelRoll: 0,
+    },
+    farmer: {
+      x: start.x, y: start.y, vx: 0, vy: 0, facing: -1, yaw: Math.PI, visualFlip: -1, lookAngle: Math.PI,
+      mode: 'PATROL', modeTimer: 0, fixTimer: 0, annoyedTimer: 0, waypointIndex: 2, walkCycle: 0,
+      stepTimer: 0, jumpZ: 0, jumpVz: 0, hasTin: false, hasCap: false, insideCottage: false,
+      peekTimer: 0, sweatTimer: 0, calloutText: 'Baron Von Wool patrolling the skies!', calloutTimer: 2.8,
+      dismayedOnce: false,
+    },
+    tin: { x: -600, y: -600, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, heldByFarmer: true, inPond: false, bobPhase: 0 },
+    cap: { x: -600, y: -600, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vrot: 0, wornByFarmer: true, knockedOnce: false },
+    particles: [],
+    villagers: [],
+    todos: createInitialTodos(6),
+    smokeTimer: 0,
+    startledFarmerOnce: false,
+    caughtTimer: 0,
+    caughtCount: 0,
+    caughtReason: null,
+    transitionMode: 'none',
+    transitionTimer: 0,
+    transitionTriggeredNext: false,
+    hardMode: false,
+    cowSkin: 'classic',
+    skyRings,
+    skyBalloons,
   };
 }
 
@@ -1405,10 +1661,25 @@ export function isLevel5Complete(todos: TodoProgress): boolean {
   return isLevel5CoreComplete(todos) && todos.wearAviator && todos.skyFinale;
 }
 
+export function isLevel6CoreComplete(todos: TodoProgress): boolean {
+  return (
+    todos.skyRingsPassed >= 5 &&
+    todos.balloonsBumped >= 3 &&
+    todos.ambushSkyBaron &&
+    todos.ringSkyBell
+  );
+}
+
+export function isLevel6Complete(todos: TodoProgress): boolean {
+  return isLevel6CoreComplete(todos) && todos.moonLeapFinale;
+}
+
 export interface StepCallbacks {
   onTodosChange?: (todos: TodoProgress) => void;
   onVictory?: (elapsedSeconds: number, level: LevelId) => void;
   onEnterLevel2?: () => void;
+  onEnterNextLevel?: (nextLevel: LevelId) => void;
+  onTransitionStart?: (mode: 'castle_to_airship' | 'airship_takeoff' | 'moon_leap') => void;
   onCaught?: (reason: string, count: number) => void;
 }
 
@@ -1523,6 +1794,128 @@ export function stepWorld(
   }
   world.clothesline.sway = Math.max(0, world.clothesline.sway - dt * 2.1);
 
+  // Step quick 3D cinematic transitions (Level 4 -> 5 Airship Ascent & Level 5 Fly-Off Finale!)
+  if (world.transitionMode === 'castle_to_airship') {
+    world.transitionTimer = (world.transitionTimer ?? 0) + dt;
+    const cow = world.cow;
+    cow.x += (world.gadget.finaleX - cow.x) * Math.min(1, dt * 4.5);
+    cow.y += (world.gadget.finaleY - cow.y) * Math.min(1, dt * 4.5);
+    cow.vx = 0;
+    cow.vy = 0;
+    const prog = Math.min(1, world.transitionTimer / 2.65);
+    cow.flightZ = prog * prog * 420;
+    cow.yaw += dt * 1.45;
+    if (Math.random() < dt * 14) {
+      spawnParticles(world, [
+        {
+          kind: Math.random() > 0.45 ? 'confetti' : 'wool',
+          x: cow.x + (Math.random() - 0.5) * 44,
+          y: cow.y + (Math.random() - 0.5) * 44,
+          z: Math.max(10, cow.flightZ - 12),
+          vx: (Math.random() - 0.5) * 90,
+          vy: (Math.random() - 0.5) * 90,
+          vz: 30 + Math.random() * 50,
+          size: 7 + Math.random() * 4,
+          maxSize: 11,
+          life: 0,
+          maxLife: 1.0,
+          color: Math.random() > 0.5 ? '#ffe07d' : '#ffffff',
+          rot: Math.random() * 6,
+          vrot: 6,
+        },
+      ]);
+    }
+    if (world.transitionTimer >= 2.65 && !world.transitionTriggeredNext) {
+      world.transitionTriggeredNext = true;
+      callbacks.onEnterNextLevel?.(5);
+    }
+  } else if (world.transitionMode === 'airship_takeoff') {
+    world.transitionTimer = (world.transitionTimer ?? 0) + dt;
+    const tt = world.transitionTimer;
+    const cow = world.cow;
+    if (tt < 0.72) {
+      const rampP = tt / 0.72;
+      const targetX = world.gadget.finaleX - 35 + rampP * (WALL_MAX_X + 75 - (world.gadget.finaleX - 35));
+      cow.vx = (targetX - cow.x) / Math.max(0.016, dt);
+      cow.vy = (world.gadget.finaleY - cow.y) * 5;
+      cow.x = targetX;
+      cow.y += (world.gadget.finaleY - cow.y) * Math.min(1, dt * 6);
+      cow.flightZ = rampP * 62;
+      cow.yaw = dampAngle(cow.yaw, 0, 14, dt);
+      cow.walkCycle += dt * 18;
+    } else {
+      const airT = tt - 0.72;
+      cow.vx = 350;
+      cow.vy = Math.sin(airT * 1.5) * 85;
+      cow.x += cow.vx * dt;
+      cow.y += cow.vy * dt;
+      cow.flightZ = 62 + airT * 170 + airT * airT * 38;
+      cow.yaw = dampAngle(cow.yaw, Math.atan2(cow.vy, cow.vx), 10, dt);
+    }
+    if (Math.random() < dt * 22) {
+      spawnParticles(world, [
+        {
+          kind: Math.random() > 0.35 ? 'wool' : 'confetti',
+          x: cow.x - Math.cos(cow.yaw) * 24 + (Math.random() - 0.5) * 18,
+          y: cow.y - Math.sin(cow.yaw) * 24 + (Math.random() - 0.5) * 18,
+          z: Math.max(8, (cow.flightZ ?? 0) + 12),
+          vx: -60 + (Math.random() - 0.5) * 40,
+          vy: (Math.random() - 0.5) * 40,
+          vz: 18 + Math.random() * 28,
+          size: 8 + Math.random() * 5,
+          maxSize: 13,
+          life: 0,
+          maxLife: 0.95,
+          color: Math.random() > 0.35 ? '#ffffff' : '#ffe07d',
+          rot: Math.random() * 6,
+          vrot: 7,
+        },
+      ]);
+    }
+    if (tt >= 2.15 && !world.transitionTriggeredNext) {
+      world.transitionTriggeredNext = true;
+      callbacks.onEnterNextLevel?.(6);
+    }
+  } else if (world.transitionMode === 'moon_leap') {
+    world.transitionTimer = (world.transitionTimer ?? 0) + dt;
+    const tt = world.transitionTimer;
+    const cow = world.cow;
+    const prog = Math.min(1, tt / 2.35);
+    // Heroic "Cow Jumped Over the Moon" parabolic loop right over the East Harvest Moon!
+    const moonX = world.gadget.finaleX + 80;
+    const moonY = world.gadget.finaleY;
+    cow.x = world.gadget.finaleX - 90 + prog * 340;
+    cow.y = moonY + Math.sin(prog * Math.PI * 2) * 55;
+    cow.flightZ = 68 + Math.sin(prog * Math.PI) * 290;
+    cow.yaw = dampAngle(cow.yaw, Math.atan2(moonY - cow.y, moonX + 260 - cow.x), 8, dt);
+    cow.barrelRoll = prog * Math.PI * 4;
+    cow.bankAngle = Math.sin(prog * Math.PI * 2) * 0.4;
+    if (Math.random() < dt * 28) {
+      spawnParticles(world, [
+        {
+          kind: Math.random() > 0.35 ? 'confetti' : 'wool',
+          x: cow.x + (Math.random() - 0.5) * 32,
+          y: cow.y + (Math.random() - 0.5) * 32,
+          z: (cow.flightZ ?? 68) + (Math.random() - 0.5) * 18,
+          vx: -70 + (Math.random() - 0.5) * 60,
+          vy: (Math.random() - 0.5) * 60,
+          vz: 20 + Math.random() * 45,
+          size: 8 + Math.random() * 5,
+          maxSize: 13,
+          life: 0,
+          maxLife: 1.05,
+          color: Math.random() > 0.45 ? '#ffe07d' : Math.random() > 0.5 ? '#c6d6ff' : '#ffffff',
+          rot: Math.random() * 6,
+          vrot: 8,
+        },
+      ]);
+    }
+    if (tt >= 2.35 && !world.transitionTriggeredNext) {
+      world.transitionTriggeredNext = true;
+      callbacks.onVictory?.(world.victoryTime ?? world.elapsedPlayTime, 6);
+    }
+  }
+
   const prevTodos = { ...world.todos };
 
   updateCow(world, input, dt, callbacks);
@@ -1551,12 +1944,13 @@ export function stepWorld(
     spawnVictoryConfetti(world, world.cow.x, world.cow.y);
   }
 
-  // Levels 3, 4, 5 Finale highlight trigger once core tasks are done!
+  // Levels 3, 4, 5, 6 Finale highlight trigger once core tasks are done!
   if (
     !world.todos.finaleUnlocked &&
     ((world.level === 3 && isLevel3CoreComplete(world.todos)) ||
       (world.level === 4 && isLevel4CoreComplete(world.todos)) ||
-      (world.level === 5 && isLevel5CoreComplete(world.todos)))
+      (world.level === 5 && isLevel5CoreComplete(world.todos)) ||
+      (world.level === 6 && isLevel6CoreComplete(world.todos)))
   ) {
     world.todos.finaleUnlocked = true;
   }
@@ -1593,7 +1987,12 @@ export function stepWorld(
     prevTodos.sandbagsDropped !== world.todos.sandbagsDropped ||
     prevTodos.launchMegaShortbread !== world.todos.launchMegaShortbread ||
     prevTodos.wearAviator !== world.todos.wearAviator ||
-    prevTodos.skyFinale !== world.todos.skyFinale;
+    prevTodos.skyFinale !== world.todos.skyFinale ||
+    prevTodos.skyRingsPassed !== world.todos.skyRingsPassed ||
+    prevTodos.balloonsBumped !== world.todos.balloonsBumped ||
+    prevTodos.ambushSkyBaron !== world.todos.ambushSkyBaron ||
+    prevTodos.ringSkyBell !== world.todos.ringSkyBell ||
+    prevTodos.moonLeapFinale !== world.todos.moonLeapFinale;
 
   if (todosChanged) {
     callbacks.onTodosChange?.({ ...world.todos });
@@ -1602,15 +2001,61 @@ export function stepWorld(
       (world.level === 2 && isLevel2Complete(world.todos)) ||
       (world.level === 3 && isLevel3Complete(world.todos)) ||
       (world.level === 4 && isLevel4Complete(world.todos)) ||
-      (world.level === 5 && isLevel5Complete(world.todos));
+      (world.level === 5 && isLevel5Complete(world.todos)) ||
+      (world.level === 6 && isLevel6Complete(world.todos));
 
     if (levelCompleted && !world.victory) {
       world.victory = true;
       world.victoryTime = world.elapsedPlayTime;
       soundEngine.playVictoryFanfare();
       spawnVictoryConfetti(world, world.cow.x, world.cow.y);
-      spawnVictoryConfetti(world, world.pond.x, world.pond.y);
-      callbacks.onVictory?.(world.elapsedPlayTime, world.level);
+
+      if (world.level === 2) {
+        // Swing open the East Loch Trail Exit Gate!
+        world.gate.unlocked = true;
+        soundEngine.playGateUnlock();
+        spawnVictoryConfetti(world, world.gate.x - 42, world.gate.y);
+        world.farmer.calloutText = 'OUT THE EAST GATE TO THE LOCH!!';
+        world.farmer.calloutTimer = 3.5;
+        callbacks.onVictory?.(world.elapsedPlayTime, 2);
+      } else if (world.level === 3) {
+        // Swing open the South Castle Road Exit Gate!
+        world.gate.unlocked = true;
+        soundEngine.playGateUnlock();
+        spawnVictoryConfetti(world, world.gate.x, world.gate.y - 42);
+        world.farmer.calloutText = 'SOUTH GATE TO CASTLE MCFLUFF!!';
+        world.farmer.calloutTimer = 3.5;
+        callbacks.onVictory?.(world.elapsedPlayTime, 3);
+      } else if (world.level === 4) {
+        // Quick Airship Hoist Ascent straight into Level 5!
+        world.transitionMode = 'castle_to_airship';
+        world.transitionTimer = 0;
+        world.transitionTriggeredNext = false;
+        world.cow.flightZ = 0;
+        world.cow.cowmouflaged = false;
+        world.farmer.calloutText = 'AN AIRSHIP HOIST?! SHE IS ASCENDING!!';
+        world.farmer.calloutTimer = 3.2;
+        callbacks.onTransitionStart?.('castle_to_airship');
+      } else if (world.level === 5) {
+        // Quick Aviator Fly-Off off the East Bow Launch Ramp straight into Level 6!
+        world.transitionMode = 'airship_takeoff';
+        world.transitionTimer = 0;
+        world.transitionTriggeredNext = false;
+        world.cow.flightZ = 0;
+        world.cow.cowmouflaged = false;
+        world.farmer.calloutText = 'BY JOVE!! THE COO CAN FLY!!';
+        world.farmer.calloutTimer = 3.6;
+        callbacks.onTransitionStart?.('airship_takeoff');
+      } else if (world.level === 6) {
+        // Grand "Cow Jumped Over the Moon" somersault finale!
+        world.transitionMode = 'moon_leap';
+        world.transitionTimer = 0;
+        world.transitionTriggeredNext = false;
+        world.cow.cowmouflaged = false;
+        world.farmer.calloutText = 'GREAT SCOTT!! OVER THE HARVEST MOON!!';
+        world.farmer.calloutTimer = 3.8;
+        callbacks.onTransitionStart?.('moon_leap');
+      }
     } else if (
       prevTodos.cowmouflage !== world.todos.cowmouflage ||
       prevTodos.knockCap !== world.todos.knockCap ||
@@ -1636,12 +2081,17 @@ export function stepWorld(
       prevTodos.launchMegaShortbread !== world.todos.launchMegaShortbread ||
       prevTodos.wearAviator !== world.todos.wearAviator ||
       prevTodos.skyFinale !== world.todos.skyFinale ||
+      prevTodos.ambushSkyBaron !== world.todos.ambushSkyBaron ||
+      prevTodos.ringSkyBell !== world.todos.ringSkyBell ||
+      prevTodos.moonLeapFinale !== world.todos.moonLeapFinale ||
       (prevTodos.turnipsInPond < 3 && world.todos.turnipsInPond >= 3) ||
       (prevTodos.fairgoersRuffled < 4 && world.todos.fairgoersRuffled >= 4) ||
       (prevTodos.touristsFooled < 3 && world.todos.touristsFooled >= 3) ||
       (prevTodos.corgisOnCarpet < 3 && world.todos.corgisOnCarpet >= 3) ||
       (prevTodos.clockSheepWound < 3 && world.todos.clockSheepWound >= 3) ||
-      (prevTodos.sandbagsDropped < 3 && world.todos.sandbagsDropped >= 3)
+      (prevTodos.sandbagsDropped < 3 && world.todos.sandbagsDropped >= 3) ||
+      (prevTodos.skyRingsPassed < 5 && world.todos.skyRingsPassed >= 5) ||
+      (prevTodos.balloonsBumped < 3 && world.todos.balloonsBumped >= 3)
     ) {
       soundEngine.playTaskCheck();
       if (
@@ -1649,7 +2099,8 @@ export function stepWorld(
         (!prevTodos.dunkBerryPie && world.todos.dunkBerryPie) ||
         (!prevTodos.dunkHaggisTrophy && world.todos.dunkHaggisTrophy) ||
         (!prevTodos.pumpkinOnTable && world.todos.pumpkinOnTable) ||
-        (!prevTodos.launchMegaShortbread && world.todos.launchMegaShortbread)
+        (!prevTodos.launchMegaShortbread && world.todos.launchMegaShortbread) ||
+        (!prevTodos.ringSkyBell && world.todos.ringSkyBell)
       ) {
         spawnVictoryConfetti(world, world.cow.x, world.cow.y);
       }
@@ -1670,6 +2121,13 @@ function updateCow(
   cow.chargeCooldown = Math.max(0, cow.chargeCooldown - dt);
   cow.shooPushTimer = Math.max(0, cow.shooPushTimer - dt);
 
+  // Skip player steering & wall clamping during scripted 3D flight cinematics
+  if (world.transitionMode && world.transitionMode !== 'none') {
+    input.mooQueued = false;
+    input.chargeQueued = false;
+    return;
+  }
+
   const moveLen = Math.hypot(input.moveX, input.moveY);
   const normX = moveLen > 1 ? input.moveX / moveLen : input.moveX;
   const normY = moveLen > 1 ? input.moveY / moveLen : input.moveY;
@@ -1685,39 +2143,56 @@ function updateCow(
   input.chargeQueued = false;
 
   const canControl = world.started;
-  const maxSpeed = 232;
+  const isFlyingLevel = world.level === 6;
+  const maxSpeed = isFlyingLevel ? 292 : 232;
 
   if (cow.chargeTimer > 0) {
-    const chargeSpeed = 460;
+    const chargeSpeed = isFlyingLevel ? 535 : 460;
     cow.vx = cow.chargeDirX * chargeSpeed;
     cow.vy = cow.chargeDirY * chargeSpeed;
     cow.stillTime = 0;
     cow.cowmouflaged = false;
 
-    if (Math.random() < dt * 26) {
+    if (isFlyingLevel) {
+      cow.barrelRoll = (1 - cow.chargeTimer / 0.27) * Math.PI * 2;
+    }
+
+    if (Math.random() < dt * (isFlyingLevel ? 34 : 26)) {
+      const isStarlight = world.cowSkin === 'starlight';
       spawnParticles(world, [
         {
-          kind: 'wool',
+          kind: isStarlight ? 'confetti' : 'wool',
           x: cow.x - cow.chargeDirX * 20,
           y: cow.y - cow.chargeDirY * 20,
-          z: 8,
+          z: isFlyingLevel ? (cow.flightZ ?? 58) + 8 : 8,
           vx: -cow.chargeDirX * 55 + (Math.random() - 0.5) * 35,
           vy: -cow.chargeDirY * 55 + (Math.random() - 0.5) * 35,
-          vz: 26,
+          vz: isFlyingLevel ? (Math.random() - 0.5) * 30 : 26,
           size: 5 + Math.random() * 4,
           maxSize: 9,
           life: 0,
-          maxLife: 0.34,
-          color: Math.random() > 0.4 ? '#f2cca0' : '#dce2c0',
+          maxLife: 0.42,
+          color: isStarlight
+            ? Math.random() > 0.35
+              ? '#ffe07d'
+              : '#b8c8ff'
+            : isFlyingLevel
+              ? '#ffffff'
+              : Math.random() > 0.4
+                ? '#f2cca0'
+                : '#dce2c0',
           rot: Math.random() * 6,
-          vrot: 4,
+          vrot: 6,
         },
       ]);
     }
   } else if (cow.shooPushTimer <= 0) {
+    if (isFlyingLevel) {
+      cow.barrelRoll = 0;
+    }
     const targetVx = canControl ? normX * maxSpeed : 0;
     const targetVy = canControl ? normY * maxSpeed : 0;
-    const accel = moveLen > 0.08 ? 14 : 11;
+    const accel = isFlyingLevel ? (moveLen > 0.08 ? 7.5 : 5.2) : moveLen > 0.08 ? 14 : 11;
     cow.vx += (targetVx - cow.vx) * Math.min(1, accel * dt);
     cow.vy += (targetVy - cow.vy) * Math.min(1, accel * dt);
   } else {
@@ -1728,36 +2203,100 @@ function updateCow(
   cow.x += cow.vx * dt;
   cow.y += cow.vy * dt;
 
-  // Smooth 360-degree 3D yaw rotation
+  // Smooth 360-degree 3D yaw rotation + aerial banking on Level 6!
   const speed = Math.hypot(cow.vx, cow.vy);
+  const prevYaw = cow.yaw;
   if (speed > 18) {
     const targetYaw = Math.atan2(cow.vy, cow.vx);
-    cow.yaw = dampAngle(cow.yaw, targetYaw, 14, dt);
+    cow.yaw = dampAngle(cow.yaw, targetYaw, isFlyingLevel ? 9.5 : 14, dt);
     if (Math.abs(cow.vx) > 12) {
       cow.facing = cow.vx > 0 ? 1 : -1;
     }
   }
   cow.visualFlip = Math.cos(cow.yaw) >= 0 ? 1 : -1;
 
-  // Allow Angus to walk right out through the UNLOCKED East Meadow Gate in Level 1!
-  const walkingThroughOpenGate =
-    world.level === 1 &&
+  if (isFlyingLevel) {
+    let yawDiff = cow.yaw - prevYaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    const desiredBank = clamp((yawDiff / Math.max(0.008, dt)) * 0.14, -0.52, 0.52);
+    cow.bankAngle = (cow.bankAngle ?? 0) + (desiredBank - (cow.bankAngle ?? 0)) * Math.min(1, dt * 8);
+    const boostLift = cow.chargeTimer > 0 ? 18 : 0;
+    cow.flightZ = 58 + Math.sin(world.time * 3.2) * 8 + boostLift;
+  }
+
+  // Sparkling golden starlight trail when Starlight Moon-Cow skin is equipped!
+  if (world.cowSkin === 'starlight' && speed > 40 && Math.random() < dt * 11) {
+    spawnParticles(world, [
+      {
+        kind: 'confetti',
+        x: cow.x - Math.cos(cow.yaw) * 18 + (Math.random() - 0.5) * 16,
+        y: cow.y - Math.sin(cow.yaw) * 18 + (Math.random() - 0.5) * 16,
+        z: isFlyingLevel ? (cow.flightZ ?? 58) + 8 : 16 + Math.random() * 14,
+        vx: (Math.random() - 0.5) * 28,
+        vy: (Math.random() - 0.5) * 28,
+        vz: 12 + Math.random() * 18,
+        size: 4 + Math.random() * 3,
+        maxSize: 7,
+        life: 0,
+        maxLife: 0.55,
+        color: Math.random() > 0.3 ? '#ffe07d' : '#c6d6ff',
+        rot: Math.random() * 6,
+        vrot: 6,
+      },
+    ]);
+  }
+
+  // Show helpful lock hint when bumping closed Level 2 / Level 3 exit gates
+  if ((world.level === 2 || world.level === 3) && !world.gate.unlocked) {
+    if (dist(cow.x, cow.y, world.gate.x, world.gate.y) < 105 && world.gate.hintTimer <= 0) {
+      world.gate.hintTimer = 2.0;
+      soundEngine.playTinBounce(0.42);
+    }
+  }
+
+  // Allow Angus to trot seamlessly through unlocked Exit Gates on Level 1 (East), Level 2 (East), & Level 3 (South)!
+  const walkingThroughEastGate =
+    (world.level === 1 || world.level === 2) &&
     world.gate.unlocked &&
     world.gate.openProgress > 0.45 &&
-    Math.abs(cow.y - world.gate.y) < 72;
+    Math.abs(cow.y - world.gate.y) < 76;
 
-  if (walkingThroughOpenGate) {
+  const walkingThroughSouthGate =
+    world.level === 3 &&
+    world.gate.unlocked &&
+    world.gate.openProgress > 0.45 &&
+    Math.abs(cow.x - world.gate.x) < 76;
+
+  if (walkingThroughEastGate) {
     cow.x = clamp(cow.x, WALL_MIN_X + 22, WALL_MAX_X + 115);
     if (cow.x > WALL_MAX_X + 35 && !world.gate.enteredNextLevel) {
       world.gate.enteredNextLevel = true;
-      callbacks.onEnterLevel2?.();
+      if (world.level === 1) {
+        callbacks.onEnterLevel2?.();
+        callbacks.onEnterNextLevel?.(2);
+      } else {
+        callbacks.onEnterNextLevel?.(3);
+      }
     }
   } else {
     cow.x = clamp(cow.x, WALL_MIN_X + 22, WALL_MAX_X - 22);
   }
-  cow.y = clamp(cow.y, WALL_MIN_Y + 22, WALL_MAX_Y - 22);
-  [cow.x, cow.y] = pushOutOfCottageBase(cow.x, cow.y, world.cottage, 24);
-  [cow.x, cow.y] = pushOutOfPond(cow.x, cow.y, world.pond, 16);
+
+  if (walkingThroughSouthGate) {
+    cow.y = clamp(cow.y, WALL_MIN_Y + 22, WALL_MAX_Y + 115);
+    if (cow.y > WALL_MAX_Y + 35 && !world.gate.enteredNextLevel) {
+      world.gate.enteredNextLevel = true;
+      callbacks.onEnterNextLevel?.(4);
+    }
+  } else {
+    cow.y = clamp(cow.y, WALL_MIN_Y + 22, WALL_MAX_Y - 22);
+  }
+
+  if (world.level !== 6) {
+    [cow.x, cow.y] = pushOutOfCottageBase(cow.x, cow.y, world.cottage, 24);
+    [cow.x, cow.y] = pushOutOfPond(cow.x, cow.y, world.pond, 16);
+  }
 
   // Level 2 Bandstand collision + crash mischief!
   if (world.level === 2) {
@@ -1769,11 +2308,11 @@ function updateCow(
     [cow.x, cow.y] = pushOutOfTrunk(cow.x, cow.y, bs.x, bs.y, 82);
   }
 
-  // Levels 3, 4, 5 Interactive Centerpiece Gadget + Costume Station Pickup!
+  // Levels 3, 4, 5, 6 Interactive Centerpiece Gadget + Costume Station Pickup!
   if (world.level >= 3) {
     const g = world.gadget;
     const dG = dist(cow.x, cow.y, g.x, g.y);
-    if (dG < 118 && cow.chargeTimer > 0) {
+    if (dG < (world.level === 6 ? 132 : 118) && cow.chargeTimer > 0) {
       activateLevelGadget(world);
     }
     [cow.x, cow.y] = pushOutOfTrunk(cow.x, cow.y, g.x, g.y, 68);
@@ -1783,6 +2322,52 @@ function updateCow(
       const dCost = dist(cow.x, cow.y, g.costumeX, g.costumeY);
       if (dCost < 78) {
         equipLevelDisguise(world);
+      }
+    }
+  }
+
+  // Level 6: Golden Sky Rings & Tartan Hot-Air Balloons!
+  if (world.level === 6) {
+    for (const ring of world.skyRings) {
+      ring.spinBoost = Math.max(0, ring.spinBoost - dt * 1.4);
+      if (!ring.passed && world.started && dist(cow.x, cow.y, ring.x, ring.y) < 88) {
+        ring.passed = true;
+        ring.spinBoost = 1.0;
+        world.todos.skyRingsPassed = world.skyRings.filter((r) => r.passed).length;
+        soundEngine.playSkyRingChime(world.todos.skyRingsPassed);
+        world.screenShake = Math.max(world.screenShake, 4);
+        spawnWoolBurst(world, ring.x, ring.y, 14, ['#ffe07d', '#fff8d4', '#5fd9a6'], 1.05);
+      }
+    }
+
+    for (const b of world.skyBalloons) {
+      b.wobble = Math.max(0, b.wobble - dt * 2.1);
+      // Gentle elastic spring back toward home sky coordinate
+      const springX = (b.homeX + Math.sin(world.time * 0.7 + b.bobPhase) * 32 - b.x) * 1.6;
+      const springY = (b.homeY + Math.cos(world.time * 0.6 + b.bobPhase) * 26 - b.y) * 1.6;
+      b.vx += springX * dt;
+      b.vy += springY * dt;
+      b.vx *= Math.pow(0.22, dt);
+      b.vy *= Math.pow(0.22, dt);
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      const dB = dist(cow.x, cow.y, b.x, b.y);
+      if (dB < 84 && world.started) {
+        const awayA = Math.atan2(b.y - cow.y, b.x - cow.x);
+        const pushForce = cow.chargeTimer > 0 ? 340 : 195;
+        b.vx = Math.cos(awayA) * pushForce;
+        b.vy = Math.sin(awayA) * pushForce;
+        if (b.wobble < 0.4) {
+          b.wobble = 1.0;
+          soundEngine.playBalloonBounce();
+          world.screenShake = Math.max(world.screenShake, 5);
+          spawnWoolBurst(world, b.x, b.y, 10, ['#b6342c', '#f4d274', '#3b8c8a', '#ffffff'], 0.9);
+        }
+        if (!b.bumped) {
+          b.bumped = true;
+          world.todos.balloonsBumped = world.skyBalloons.filter((u) => u.bumped).length;
+        }
       }
     }
   }
@@ -1852,25 +2437,47 @@ function updateCow(
   if (speed > 24) {
     cow.walkCycle += dt * (speed / 26);
     cow.stillTime = 0;
-    cow.stepTimer += dt * (speed / 120);
-    if (cow.stepTimer >= 0.32) {
-      cow.stepTimer = 0;
-      soundEngine.playFootstep(true);
+    if (!isFlyingLevel) {
+      cow.stepTimer += dt * (speed / 120);
+      if (cow.stepTimer >= 0.32) {
+        cow.stepTimer = 0;
+        soundEngine.playFootstep(true);
+        spawnParticles(world, [
+          {
+            kind: 'wool',
+            x: cow.x - Math.cos(cow.yaw) * 14,
+            y: cow.y - Math.sin(cow.yaw) * 14,
+            z: 2,
+            vx: -cow.vx * 0.12 + (Math.random() - 0.5) * 16,
+            vy: -cow.vy * 0.12 + (Math.random() - 0.5) * 16,
+            vz: 14,
+            size: 4,
+            maxSize: 6,
+            life: 0,
+            maxLife: 0.32,
+            color: '#dce2c0',
+            rot: 0,
+            vrot: 2,
+          },
+        ]);
+      }
+    } else if (Math.random() < dt * 12) {
+      // Soft cloud-slipstream puffs trailing behind Angus's biplane wings
       spawnParticles(world, [
         {
           kind: 'wool',
-          x: cow.x - Math.cos(cow.yaw) * 14,
-          y: cow.y - Math.sin(cow.yaw) * 14,
-          z: 2,
-          vx: -cow.vx * 0.12 + (Math.random() - 0.5) * 16,
-          vy: -cow.vy * 0.12 + (Math.random() - 0.5) * 16,
-          vz: 14,
-          size: 4,
-          maxSize: 6,
+          x: cow.x - Math.cos(cow.yaw) * 26 + (Math.random() - 0.5) * 18,
+          y: cow.y - Math.sin(cow.yaw) * 26 + (Math.random() - 0.5) * 18,
+          z: (cow.flightZ ?? 58) + 6,
+          vx: -cow.vx * 0.18,
+          vy: -cow.vy * 0.18,
+          vz: 4,
+          size: 5,
+          maxSize: 9,
           life: 0,
-          maxLife: 0.32,
-          color: '#dce2c0',
-          rot: 0,
+          maxLife: 0.45,
+          color: '#ffffff',
+          rot: Math.random() * 6,
           vrot: 2,
         },
       ]);
@@ -2123,6 +2730,17 @@ function activateLevelGadget(world: WorldState): void {
         v.calloutTimer = 2.4;
       }
     }
+  } else if (world.level === 6) {
+    // Ring the North Cloud-Spire Brass Sky-Bell!
+    soundEngine.playGong();
+    spawnWoolBurst(world, g.x, g.y, 18, ['#ffe07d', '#fff8d4', '#b8c8ff', '#ffffff'], 1.25);
+    world.todos.ringSkyBell = true;
+    if (world.farmer.mode === 'PATROL') {
+      world.farmer.annoyedTimer = 2.6;
+      world.farmer.calloutText = 'WHO RANG THE SKY-BELL?!';
+      world.farmer.calloutTimer = 2.5;
+      spawnSweatDrops(world, world.farmer.x, world.farmer.y, 5);
+    }
   }
 }
 
@@ -2342,6 +2960,31 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
         }
         farmer.calloutText = 'IMPOSSIBLE! AERODYNAMIC COO!!';
         farmer.calloutTimer = 3.4;
+      } else if (world.level === 6) {
+        g.finalePerformed = true;
+        world.todos.moonLeapFinale = true;
+        spawnVictoryConfetti(world, cow.x, cow.y);
+        farmer.calloutText = 'THE COW JUMPED OVER THE MOON!!';
+        farmer.calloutTimer = 3.8;
+      }
+    }
+
+    // Level 6: Sky-Moo shockwave also bounces nearby Hot-Air Balloons!
+    if (world.level === 6) {
+      for (const b of world.skyBalloons) {
+        const dB = dist(cow.x, cow.y, b.x, b.y);
+        if (dB < 175) {
+          const awayA = Math.atan2(b.y - cow.y, b.x - cow.x);
+          b.vx = Math.cos(awayA) * 285;
+          b.vy = Math.sin(awayA) * 285;
+          b.wobble = 1.0;
+          soundEngine.playBalloonBounce();
+          spawnWoolBurst(world, b.x, b.y, 10, ['#b6342c', '#f4d274', '#3b8c8a', '#ffffff'], 0.9);
+          if (!b.bumped) {
+            b.bumped = true;
+            world.todos.balloonsBumped = world.skyBalloons.filter((u) => u.bumped).length;
+          }
+        }
       }
     }
   }
@@ -2374,6 +3017,17 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
   for (const v of world.veggies) {
     if (v.inPond) continue;
     const dv = dist(cow.x, cow.y, v.x, v.y);
+    if (v.giant) {
+      if (dv < 126 && !world.todos.pumpkinOnTable) {
+        const a = Math.atan2(v.y - cow.y, v.x - cow.x);
+        v.vx = Math.cos(a) * 84;
+        v.vy = Math.sin(a) * 84;
+        v.vz = 0;
+        v.rollHeading = a;
+        soundEngine.playVeggieBoop(0.55);
+      }
+      continue;
+    }
     if (dv < 98) {
       const a = Math.atan2(v.y - cow.y, v.x - cow.x);
       v.vx = Math.cos(a) * 155;
@@ -2394,6 +3048,7 @@ function triggerMoo(world: WorldState, fromCowmouflage: boolean): void {
       farmer.mode === 'RETRIEVE' ||
       farmer.mode === 'FIX_CAP' ||
       farmer.mode === 'FIX_LAUNDRY' ||
+      (farmer.mode === 'DISMAY' && fromCowmouflage) ||
       (farmer.mode === 'SHOO' && fromCowmouflage));
 
   soundEngine.playMoo(canStartle || fromCowmouflage);
@@ -2504,6 +3159,10 @@ function startleFarmer(world: WorldState, ambushBonus: boolean): void {
     world.todos.ambushCaptain = true;
     farmer.calloutText = 'BLIMEY! AMBUSHED BY A BUSH?!';
     farmer.calloutTimer = 2.4;
+  } else if (world.level === 6 && ambushBonus && !world.todos.ambushSkyBaron) {
+    world.todos.ambushSkyBaron = true;
+    farmer.calloutText = 'MY PROPELLER!! AMBUSHED BY A CLOUD?!';
+    farmer.calloutTimer = 2.6;
   }
 
   soundEngine.playStartleGrunt();
@@ -2541,7 +3200,9 @@ function canFarmerSeeCow(world: WorldState): boolean {
   const d = Math.hypot(dx, dy);
   const cowSpeed = Math.hypot(cow.vx, cow.vy);
 
-  const sightRange = cowSpeed > 28 ? 200 : 140;
+  const baseRange =
+    world.level === 6 ? (cowSpeed > 28 ? 225 : 165) : cowSpeed > 28 ? 200 : 140;
+  const sightRange = baseRange * (world.hardMode ? 1.3 : 1.0);
   if (d > sightRange) return false;
 
   const angleToCow = Math.atan2(dy, dx);
@@ -2549,7 +3210,7 @@ function canFarmerSeeCow(world: WorldState): boolean {
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
 
-  return Math.abs(diff) < 0.72;
+  return Math.abs(diff) < (world.hardMode ? 0.84 : 0.72);
 }
 
 function handleCowCaught(
@@ -2646,10 +3307,15 @@ function handleCowCaught(
     cow.x = 1050;
     cow.y = 1175;
     cow.yaw = -Math.PI * 0.5;
-  } else {
+  } else if (world.level === 5) {
     cow.x = 515;
     cow.y = 700;
     cow.yaw = 0;
+  } else {
+    cow.x = 365;
+    cow.y = 700;
+    cow.yaw = 0;
+    cow.flightZ = 58;
   }
   cow.vx = 0;
   cow.vy = 0;
@@ -2663,8 +3329,8 @@ function handleCowCaught(
       ? 'Use Cowmouflage in rope coils or heather!'
       : world.level === 4
         ? 'Pose still on a Royal Topiary Plinth or wear the Crown!'
-        : world.level === 5
-          ? 'Hide still inside a fluffy Wool Cloud!'
+        : world.level === 5 || world.level === 6
+          ? 'Hover still inside a fluffy Wool Cloud!'
           : 'Use Cowmouflage in hay or heather.';
 
   const reason =
@@ -2684,7 +3350,9 @@ function handleCowCaught(
           ? 'GUARDS! REMOVE THIS BOVINE!'
           : world.level === 5
             ? 'BACK TO CARGO HOLD, COO!'
-            : 'BUSTED! BACK TO THE CORNER!';
+            : world.level === 6
+              ? 'OUT OF MY AIRSPACE, FLYING COO!'
+              : 'BUSTED! BACK TO THE CORNER!';
   farmer.calloutTimer = 2.8;
 
   callbacks.onCaught?.(reason, world.caughtCount);
@@ -2758,14 +3426,17 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     return;
   }
 
-  // Only enter DISMAY if NOT retreating home for the Level 1 finale (and not Level 4 where tea dunking isn't a goal)
+  // Only enter DISMAY once (fixes Level 3 softlock where dunking trophy before ambush locked Captain at pier!)
   if (
     world.level !== 4 &&
     world.tin.inPond &&
+    !farmer.dismayedOnce &&
     farmer.mode !== 'DISMAY' &&
     farmer.mode !== 'RETREAT_HOME'
   ) {
+    farmer.dismayedOnce = true;
     farmer.mode = 'DISMAY';
+    farmer.modeTimer = 3.8;
     farmer.calloutText =
       world.level === 2
         ? 'MY PRIZE PIE!!'
@@ -2774,10 +3445,14 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
           : world.level === 5
             ? 'MY MEGA SHORTBREAD!!'
             : 'MY SHORTBREAD!';
-    farmer.calloutTimer = 4.5;
-    farmer.annoyedTimer = 4.5;
+    farmer.calloutTimer = 4.2;
+    farmer.annoyedTimer = 4.2;
     spawnSweatDrops(world, farmer.x, farmer.y, 7);
   }
+
+  const patrolMult = world.hardMode ? 1.24 : 1.0;
+  const chaseMult = world.hardMode ? 1.28 : 1.0;
+  const recoverMult = world.hardMode ? 1.33 : 1.0;
 
   let targetVx = 0;
   let targetVy = 0;
@@ -2809,10 +3484,10 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     const dy = wp.y - farmer.y;
     const d = Math.hypot(dx, dy);
 
-    if (d < 22) {
+    if (d < (world.level === 6 ? 42 : 22)) {
       farmer.waypointIndex = (farmer.waypointIndex + 1) % world.patrolWaypoints.length;
     } else {
-      const spd = 92;
+      const spd = (world.level === 6 ? 148 : 92) * patrolMult;
       targetVx = (dx / d) * spd;
       targetVy = (dy / d) * spd;
       farmer.lookAngle = Math.atan2(dy, dx);
@@ -2833,6 +3508,7 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     }
 
     if (
+      world.level !== 6 &&
       !farmer.hasCap &&
       !world.cap.inPond &&
       dist(farmer.x, farmer.y, world.cap.x, world.cap.y) < 560
@@ -2854,10 +3530,14 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       soundEngine.playAnnoyedGrumble();
     } else if (canFarmerSeeCow(world)) {
       farmer.mode = 'SHOO';
-      farmer.modeTimer = 3.8;
+      farmer.modeTimer = world.hardMode ? 4.4 : 3.8;
       farmer.annoyedTimer = 1.6;
       farmer.calloutText =
-        world.level === 2 ? 'OI! STOP THAT COO!' : 'OI! STOP RIGHT THERE!';
+        world.level === 2
+          ? 'OI! STOP THAT COO!'
+          : world.level === 6
+            ? 'TALLY-HO! ROGUE FLYING COO!'
+            : 'OI! STOP RIGHT THERE!';
       farmer.calloutTimer = 2.0;
       soundEngine.playShoo();
       spawnSweatDrops(world, farmer.x, farmer.y, 4);
@@ -2874,13 +3554,13 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       const dy = world.cap.y - farmer.y;
       const d = Math.hypot(dx, dy);
       if (d > 28) {
-        const spd = 114;
+        const spd = 114 * patrolMult;
         targetVx = (dx / d) * spd;
         targetVy = (dy / d) * spd;
         farmer.lookAngle = Math.atan2(dy, dx);
         farmer.annoyedTimer = Math.max(farmer.annoyedTimer, 0.4);
       } else {
-        farmer.fixTimer += dt;
+        farmer.fixTimer += dt * recoverMult;
         farmer.annoyedTimer = Math.max(farmer.annoyedTimer, 0.5);
         if (farmer.fixTimer > 1.15) {
           farmer.hasCap = true;
@@ -2902,13 +3582,13 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       const dy = cl.sweaterY - farmer.y;
       const d = Math.hypot(dx, dy);
       if (d > 36) {
-        const spd = 108;
+        const spd = 108 * patrolMult;
         targetVx = (dx / d) * spd;
         targetVy = (dy / d) * spd;
         farmer.lookAngle = Math.atan2(dy, dx);
         farmer.annoyedTimer = Math.max(farmer.annoyedTimer, 0.4);
       } else {
-        farmer.fixTimer += dt;
+        farmer.fixTimer += dt * recoverMult;
         farmer.annoyedTimer = Math.max(farmer.annoyedTimer, 0.5);
         if (farmer.fixTimer > 1.85) {
           cl.sweaterHanging = true;
@@ -2938,14 +3618,15 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
 
     if (cow.cowmouflaged) {
       farmer.mode = 'PATROL';
-      farmer.calloutText = "Eh? Where'd that coo go?!";
+      farmer.calloutText =
+        world.level === 6 ? 'Eh?! Vanished into the clouds!' : "Eh? Where'd that coo go?!";
       farmer.calloutTimer = 2.0;
-    } else if (d > 340 || farmer.modeTimer <= 0) {
+    } else if (d > (world.hardMode ? 430 : 350) || farmer.modeTimer <= 0) {
       farmer.mode = 'PATROL';
       farmer.calloutText = 'Hmph! Stay out of sight!';
       farmer.calloutTimer = 1.6;
     } else {
-      const spd = 172;
+      const spd = (world.level === 6 ? 215 : 172) * chaseMult;
       targetVx = (dx / Math.max(1, d)) * spd;
       targetVy = (dy / Math.max(1, d)) * spd;
 
@@ -2955,12 +3636,12 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
         spawnSweatDrops(world, farmer.x, farmer.y, 1);
       }
 
-      if (d < 54 && cow.chargeTimer <= 0 && world.caughtTimer <= 0) {
+      if (d < (world.level === 6 ? 68 : 54) && cow.chargeTimer <= 0 && world.caughtTimer <= 0) {
         handleCowCaught(world, callbacks);
       }
     }
   } else if (farmer.mode === 'STARTLED') {
-    farmer.modeTimer -= dt;
+    farmer.modeTimer -= dt * recoverMult;
     const away = Math.atan2(farmer.y - cow.y, farmer.x - cow.x);
     targetVx = Math.cos(away) * 62;
     targetVy = Math.sin(away) * 62;
@@ -2972,15 +3653,20 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     }
     if (farmer.modeTimer <= 0) {
       farmer.mode = 'PANIC';
-      farmer.modeTimer = 4.6;
-      farmer.calloutText = world.level === 2 ? 'A COW AT THE FAIR!' : 'HELP! A COO!';
+      farmer.modeTimer = world.level === 6 ? 3.2 : 4.6;
+      farmer.calloutText =
+        world.level === 2
+          ? 'A COW AT THE FAIR!'
+          : world.level === 6
+            ? 'MAYDAY! TAILSPINNING!!'
+            : 'HELP! A COO!';
       farmer.calloutTimer = 1.9;
     }
   } else if (farmer.mode === 'PANIC') {
-    farmer.modeTimer -= dt;
+    farmer.modeTimer -= dt * recoverMult;
     const away = Math.atan2(farmer.y - cow.y, farmer.x - cow.x);
     const wiggle = Math.sin(world.time * 6.5) * 1.05;
-    const spd = 142;
+    const spd = (world.level === 6 ? 185 : 142) * patrolMult;
     targetVx = Math.cos(away + wiggle) * spd;
     targetVy = Math.sin(away + wiggle) * spd;
     farmer.lookAngle = Math.atan2(targetVy, targetVx);
@@ -2992,9 +3678,15 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     }
 
     if (farmer.modeTimer <= 0) {
-      farmer.mode = 'RETRIEVE';
-      farmer.calloutText = world.level === 2 ? 'My pie!' : 'My tin!';
-      farmer.calloutTimer = 1.5;
+      if (world.level === 6) {
+        farmer.mode = 'PATROL';
+        farmer.calloutText = 'Stabilized! Back on patrol!';
+        farmer.calloutTimer = 1.8;
+      } else {
+        farmer.mode = 'RETRIEVE';
+        farmer.calloutText = world.level === 2 ? 'My pie!' : 'My tin!';
+        farmer.calloutTimer = 1.5;
+      }
     }
   } else if (farmer.mode === 'RETRIEVE') {
     const tx = world.tin.x;
@@ -3004,7 +3696,7 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
     const d = Math.hypot(dx, dy);
 
     if (d > 1) {
-      const spd = 102;
+      const spd = 102 * patrolMult;
       targetVx = (dx / d) * spd;
       targetVy = (dy / d) * spd;
       farmer.lookAngle = Math.atan2(dy, dx);
@@ -3052,17 +3744,28 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
       farmer.sweatTimer = 0;
       spawnSweatDrops(world, farmer.x, farmer.y, 1);
     }
+    // On Level 3, if ambushCaptain isn't done yet, Captain MacMist resumes patrolling after dismaying!
+    if (world.level === 3 && !world.todos.ambushCaptain) {
+      farmer.modeTimer -= dt;
+      if (farmer.modeTimer <= 0) {
+        farmer.mode = 'PATROL';
+        farmer.calloutText = "WHERE'S THAT SNEAKY COO?!";
+        farmer.calloutTimer = 2.6;
+      }
+    }
   }
 
-  farmer.vx += (targetVx - farmer.vx) * Math.min(1, 9 * dt);
-  farmer.vy += (targetVy - farmer.vy) * Math.min(1, 9 * dt);
+  farmer.vx += (targetVx - farmer.vx) * Math.min(1, (world.level === 6 ? 5.5 : 9) * dt);
+  farmer.vy += (targetVy - farmer.vy) * Math.min(1, (world.level === 6 ? 5.5 : 9) * dt);
   farmer.x += farmer.vx * dt;
   farmer.y += farmer.vy * dt;
 
   farmer.x = clamp(farmer.x, WALL_MIN_X + 20, WALL_MAX_X - 20);
   farmer.y = clamp(farmer.y, WALL_MIN_Y + 20, WALL_MAX_Y - 20);
-  [farmer.x, farmer.y] = pushOutOfCottageBase(farmer.x, farmer.y, world.cottage, 22);
-  [farmer.x, farmer.y] = pushOutOfPond(farmer.x, farmer.y, world.pond, 16);
+  if (world.level !== 6) {
+    [farmer.x, farmer.y] = pushOutOfCottageBase(farmer.x, farmer.y, world.cottage, 22);
+    [farmer.x, farmer.y] = pushOutOfPond(farmer.x, farmer.y, world.pond, 16);
+  }
   if (world.level === 2) {
     [farmer.x, farmer.y] = pushOutOfTrunk(farmer.x, farmer.y, world.bandstand.x, world.bandstand.y, 86);
   } else if (world.level >= 3) {
@@ -3072,25 +3775,27 @@ function updateFarmer(world: WorldState, dt: number, callbacks: StepCallbacks): 
   for (const t of world.trees) {
     [farmer.x, farmer.y] = pushOutOfTrunk(farmer.x, farmer.y, t.x, t.y, 22 * t.scale);
   }
-  for (const h of world.hideSpots) {
-    const dx = farmer.x - h.x;
-    const dy = farmer.y - h.y;
-    const d = Math.hypot(dx, dy);
-    const minD = h.rx * 0.72;
-    if (d < minD && d > 0.001) {
-      farmer.x += (dx / d) * (minD - d) * 0.6;
-      farmer.y += (dy / d) * (minD - d) * 0.6;
+  if (world.level !== 6) {
+    for (const h of world.hideSpots) {
+      const dx = farmer.x - h.x;
+      const dy = farmer.y - h.y;
+      const d = Math.hypot(dx, dy);
+      const minD = h.rx * 0.72;
+      if (d < minD && d > 0.001) {
+        farmer.x += (dx / d) * (minD - d) * 0.6;
+        farmer.y += (dy / d) * (minD - d) * 0.6;
+      }
     }
   }
 
-  farmer.yaw = dampAngle(farmer.yaw, farmer.lookAngle, 12, dt);
+  farmer.yaw = dampAngle(farmer.yaw, farmer.lookAngle, world.level === 6 ? 7 : 12, dt);
   if (Math.abs(farmer.vx) > 8) {
     farmer.facing = farmer.vx > 0 ? 1 : -1;
   }
   farmer.visualFlip = Math.cos(farmer.yaw) >= 0 ? 1 : -1;
 
   const spd = Math.hypot(farmer.vx, farmer.vy);
-  if (spd > 18 && farmer.jumpZ <= 1) {
+  if (world.level !== 6 && spd > 18 && farmer.jumpZ <= 1) {
     farmer.walkCycle += dt * (spd / 16);
     farmer.stepTimer += dt * (spd / 95);
     if (farmer.stepTimer >= 0.36) {
@@ -3225,8 +3930,9 @@ function updateVillagers(
       if (d < 20) {
         v.patrolReturning = !v.patrolReturning;
       } else {
-        targetVx = (dx / d) * 76;
-        targetVy = (dy / d) * 76;
+        const guardSpd = world.hardMode ? 96 : 76;
+        targetVx = (dx / d) * guardSpd;
+        targetVy = (dy / d) * guardSpd;
       }
 
       // Topiary Statue Stealth check!
@@ -3250,14 +3956,14 @@ function updateVillagers(
         !cow.cowmouflaged &&
         cow.disguise !== 'royal' &&
         world.caughtTimer <= 0 &&
-        dCow < 172
+        dCow < (world.hardMode ? 224 : 172)
       ) {
         // Live Vision Cone spotting check!
         const angleToCow = Math.atan2(cow.y - v.y, cow.x - v.x);
         let diff = angleToCow - v.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        if (Math.abs(diff) < 0.65) {
+        if (Math.abs(diff) < (world.hardMode ? 0.78 : 0.65)) {
           v.calloutText = 'HALT! INTRUDER!';
           v.calloutTimer = 2.4;
           soundEngine.playShoo();
@@ -3387,6 +4093,17 @@ function updateTin(world: WorldState, dt: number): void {
   }
 
   if (tin.inPond) {
+    // On Level 5 Airship, the Mega Shortbread plunges down through the open Center Sky Hatch!
+    if (world.level === 5) {
+      tin.x += (world.pond.x - tin.x) * Math.min(1, dt * 3.5);
+      tin.y += (world.pond.y - tin.y) * Math.min(1, dt * 3.5);
+      tin.dropVel = (tin.dropVel ?? 75) + 560 * dt;
+      tin.dropDepth = (tin.dropDepth ?? 0) + tin.dropVel * dt;
+      tin.z = 0;
+      tin.rot += 7.2 * dt;
+      return;
+    }
+
     tin.bobPhase += dt * 3.1;
     // In Level 2 fountain, orbit gently around the central stone pillar!
     const targetX = world.level === 2 ? world.pond.x - 62 : world.pond.x;
@@ -3474,7 +4191,9 @@ function updateTin(world: WorldState, dt: number): void {
     tin.vx = 0;
     tin.vy = 0;
     tin.vz = 0;
-    tin.z = 4;
+    tin.z = world.level === 5 ? 0 : 4;
+    tin.dropDepth = 0;
+    tin.dropVel = 75;
     world.screenShake = 10;
     if (world.level === 5) {
       soundEngine.playDeckCreak();
@@ -3749,6 +4468,17 @@ function updateVeggies(world: WorldState, dt: number): void {
               : v.kind === 'sandbag';
     if (v.inPond) {
       if (isGoalVeggie) dunkedCount++;
+      // On Level 5 Airship, sandbags tumble down through the open Center Sky Hatch toward the clouds below!
+      if (world.level === 5) {
+        v.x += (world.pond.x - v.x) * Math.min(1, dt * 3.4);
+        v.y += (world.pond.y - v.y) * Math.min(1, dt * 3.4);
+        v.dropVel = (v.dropVel ?? 65) + 560 * dt;
+        v.dropDepth = (v.dropDepth ?? 0) + v.dropVel * dt;
+        v.z = 0;
+        v.rot += 6.2 * dt;
+        continue;
+      }
+
       v.bobPhase += dt * 2.8;
       // Keep veggies floating nicely in the corduroy water ring (not stuck inside fountain center pillar)
       const dx = v.x - world.pond.x;
@@ -3790,6 +4520,72 @@ function updateVeggies(world: WorldState, dt: number): void {
             vrot: 0,
           },
         ]);
+      }
+      continue;
+    }
+
+    // ── Level 2 Colossal Giant Prize Pumpkin — slow, weighty physical rolling! ──
+    if (v.giant) {
+      if (world.todos.pumpkinOnTable) {
+        // Settle proudly in the center of the Judge's Judging Carpet once delivered
+        v.x += (world.gadget.finaleX - v.x) * Math.min(1, dt * 3.5);
+        v.y += (world.gadget.finaleY - v.y) * Math.min(1, dt * 3.5);
+        v.vx *= Math.pow(0.04, dt);
+        v.vy *= Math.pow(0.04, dt);
+        v.z = 0;
+        continue;
+      }
+
+      const prevSpd = Math.hypot(v.vx, v.vy);
+      v.x += v.vx * dt;
+      v.y += v.vy * dt;
+      v.z = 0;
+      v.vz = 0;
+
+      const rollSpd = Math.hypot(v.vx, v.vy);
+      if (rollSpd > 6) {
+        v.rollAngle = (v.rollAngle ?? 0) + (rollSpd * dt) / 36;
+        v.rollHeading = Math.atan2(v.vy, v.vx);
+      }
+
+      // Heavier rolling momentum drag
+      v.vx *= Math.pow(0.14, dt);
+      v.vy *= Math.pow(0.14, dt);
+
+      const dx = v.x - cow.x;
+      const dy = v.y - cow.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 66) {
+        const nx = d > 0.01 ? dx / d : Math.cos(cow.yaw);
+        const ny = d > 0.01 ? dy / d : Math.sin(cow.yaw);
+        const isCharging = cow.chargeTimer > 0;
+        const cowSpd = Math.hypot(cow.vx, cow.vy);
+        const impulse = isCharging ? 132 : clamp(cowSpd * 0.56, 48, 86);
+        v.vx = nx * impulse;
+        v.vy = ny * impulse;
+        v.rollHeading = Math.atan2(ny, nx);
+        v.x = cow.x + nx * 67;
+        v.y = cow.y + ny * 67;
+        if (isCharging) {
+          world.screenShake = Math.max(world.screenShake, 5);
+          soundEngine.playVeggieBoop(0.95);
+          spawnWoolBurst(world, v.x, v.y, 7, ['#de7322', '#f7b254', '#528044'], 0.6);
+        } else if (prevSpd < 28) {
+          soundEngine.playVeggieBoop(0.5);
+        }
+      }
+
+      containPropInYard(v, 44, () => soundEngine.playVeggieBoop(0.45));
+      [v.x, v.y] = pushOutOfCottageBase(v.x, v.y, world.cottage, 44);
+      [v.x, v.y] = pushOutOfPond(v.x, v.y, world.pond, 44);
+      [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.bandstand.x, world.bandstand.y, 102);
+
+      if (dist(v.x, v.y, world.gadget.finaleX, world.gadget.finaleY) < 122) {
+        world.todos.pumpkinOnTable = true;
+        world.screenShake = Math.max(world.screenShake, 8);
+        spawnVictoryConfetti(world, v.x, v.y);
+        world.farmer.calloutText = 'BEST IN SHOW?! A COO ROLLED IT!!';
+        world.farmer.calloutTimer = 3.2;
       }
       continue;
     }
@@ -3849,26 +4645,14 @@ function updateVeggies(world: WorldState, dt: number): void {
       [v.x, v.y] = pushOutOfTrunk(v.x, v.y, world.gadget.x, world.gadget.y, 68);
     }
 
-    // Level 2 unique objective: Roll a Giant Pumpkin from East Market onto West Judge's Judging Carpet!
-    if (
-      world.level === 2 &&
-      v.kind === 'pumpkin' &&
-      !world.todos.pumpkinOnTable &&
-      dist(v.x, v.y, world.gadget.finaleX, world.gadget.finaleY) < 115
-    ) {
-      world.todos.pumpkinOnTable = true;
-      world.screenShake = Math.max(world.screenShake, 7);
-      spawnVictoryConfetti(world, v.x, v.y);
-      world.farmer.calloutText = 'BEST IN SHOW?! A COO ROLLED IT!!';
-      world.farmer.calloutTimer = 3.2;
-    }
-
     if (isInsidePondWater(v.x, v.y, world.pond, -6) && v.z < 28) {
       v.inPond = true;
       v.vx = 0;
       v.vy = 0;
       v.vz = 0;
-      v.z = 3;
+      v.z = world.level === 5 ? 0 : 3;
+      v.dropDepth = 0;
+      v.dropVel = 65;
       if (isGoalVeggie) dunkedCount++;
       world.screenShake = Math.max(world.screenShake, 7);
 

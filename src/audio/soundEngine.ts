@@ -1029,6 +1029,82 @@ class SoundEngine {
     gain.connect(ctx.destination);
     src.start(now, 0.2, 0.22);
   }
+
+  /** Sparkling ascending golden sky-ring chime in Level 6 */
+  public playSkyRingChime(ringNumber = 1): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const scale = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
+    const baseIdx = Math.min(scale.length - 2, Math.max(0, ringNumber - 1));
+    const notes = [scale[baseIdx], scale[Math.min(scale.length - 1, baseIdx + 1)]];
+    notes.forEach((f, idx) => {
+      const t = now + idx * 0.065;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+
+      const shimmer = ctx.createOscillator();
+      shimmer.type = 'sine';
+      shimmer.frequency.setValueAtTime(f * 2, t);
+
+      const sGain = ctx.createGain();
+      sGain.gain.setValueAtTime(0.06, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+
+      osc.connect(g);
+      shimmer.connect(sGain);
+      sGain.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      shimmer.start(t);
+      osc.stop(t + 0.45);
+      shimmer.stop(t + 0.45);
+    });
+  }
+
+  /** Playful springy hot-air balloon bump boing + wool puff in Level 6 */
+  public playBalloonBounce(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.085);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.24);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.28, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(750, now);
+      bp.Q.setValueAtTime(1.4, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.14, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(ctx.destination);
+      src.start(now, 0.05, 0.16);
+    }
+  }
 }
 
 export const soundEngine = new SoundEngine();

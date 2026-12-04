@@ -3,7 +3,9 @@ export interface Vec2 {
   y: number;
 }
 
-export type LevelId = 1 | 2 | 3 | 4 | 5;
+export type LevelId = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type CowSkin = 'classic' | 'starlight';
 
 export type HideSpotKind = 'hay' | 'heather' | 'rope' | 'topiary' | 'cloud';
 
@@ -127,6 +129,33 @@ export interface LevelGadgetState {
   deckTiltVel: number;
 }
 
+/** Level 6 Flying-Cow aerial golden ring checkpoint */
+export interface SkyRing {
+  id: string;
+  x: number;
+  y: number;
+  z?: number; // height offset in world units
+  yaw: number;
+  passed: boolean;
+  spinBoost: number;
+}
+
+/** Level 6 Tartan Hot-Air Balloon to bump-pop mid-air */
+export interface SkyBalloon {
+  id: string;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  z?: number;
+  vx: number;
+  vy: number;
+  bobPhase: number;
+  bumped: boolean;
+  wobble: number;
+  colorIndex: number;
+}
+
 export interface GardenPatch {
   x: number;
   y: number;
@@ -149,6 +178,11 @@ export interface VeggieProp {
   vrot: number;
   inPond: boolean;
   bobPhase: number;
+  giant?: boolean;      // Level 2: Colossal prize pumpkin that rolls slowly
+  rollAngle?: number;   // Rolling pitch angle for giant pumpkin
+  rollHeading?: number; // Direction of roll
+  dropDepth?: number;   // Level 5: Depth fallen down through the open Sky Hatch
+  dropVel?: number;     // Level 5: Downward fall velocity through the Sky Hatch
 }
 
 export interface DustMote {
@@ -187,6 +221,9 @@ export interface CowState {
   disguisedAsMissus: boolean;
   disguise: AngusDisguise;
   hasGateKey: boolean;
+  flightZ?: number; // Vertical height during Level 4 ascent, Level 5 takeoff, & Level 6 flying!
+  bankAngle?: number; // Wing roll bank during Level 6 aerial turns
+  barrelRoll?: number; // 360-degree spin progress during Level 6 boost dash
 }
 
 export type FarmerMode =
@@ -226,6 +263,7 @@ export interface FarmerState {
   sweatTimer: number;
   calloutText: string | null;
   calloutTimer: number;
+  dismayedOnce?: boolean;
 }
 
 export type VillagerRole =
@@ -284,6 +322,8 @@ export interface TinState {
   heldByFarmer: boolean;
   inPond: boolean;
   bobPhase: number;
+  dropDepth?: number;
+  dropVel?: number;
 }
 
 export interface CapState {
@@ -368,6 +408,12 @@ export interface TodoProgress {
   launchMegaShortbread: boolean;
   wearAviator: boolean;
   skyFinale: boolean;
+  // Level 6 (Sky Highlands — Over the Moon Flying Cow Level!)
+  skyRingsPassed: number;
+  balloonsBumped: number;
+  ambushSkyBaron: boolean;
+  ringSkyBell: boolean;
+  moonLeapFinale: boolean;
 }
 
 export interface InputState {
@@ -413,4 +459,14 @@ export interface WorldState {
   caughtTimer: number;
   caughtCount: number;
   caughtReason: string | null;
+  /** Difficulty & cosmetic customization */
+  hardMode: boolean;
+  cowSkin: CowSkin;
+  /** Level 6 Sky Highlands interactive aerial entities */
+  skyRings: SkyRing[];
+  skyBalloons: SkyBalloon[];
+  /** Cinematic level-exit transition state (L4 hoist, L5 takeoff -> L6, L6 moon leap!) */
+  transitionMode?: 'none' | 'castle_to_airship' | 'airship_takeoff' | 'moon_leap';
+  transitionTimer?: number;
+  transitionTriggeredNext?: boolean;
 }

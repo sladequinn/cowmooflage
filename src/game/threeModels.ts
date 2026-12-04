@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { FeltMaterialLibrary } from './threeMaterials';
-import type { VillagerRole } from './types';
+import type { CowSkin, VillagerRole } from './types';
 
 export const WORLD_SCALE = 1 / 36;
 
@@ -33,6 +33,7 @@ export interface AngusRig {
   royalDisguise: THREE.Group;
   aviatorDisguise: THREE.Group;
   heldKeySlot: THREE.Group;
+  applySkin: (skin: CowSkin) => void;
 }
 
 /** Sculpted 3D Needle-Felted Angus the Highland Cow (faces +X in local space, grounded at y=0) */
@@ -41,6 +42,11 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   const bodyPivot = new THREE.Group();
   root.add(bodyPivot);
 
+  const woolPrimaryMeshes: THREE.Mesh[] = [];
+  const woolDarkMeshes: THREE.Mesh[] = [];
+  const hornMeshes: THREE.Mesh[] = [];
+  const hoofMeshes: THREE.Mesh[] = [];
+
   // 1. Chunky Sculpted Highland Barrel Torso + Cozy Shoulder Hump & Rump (unified ginger fleece!)
   const torsoGeo = new THREE.CapsuleGeometry(0.57, 0.74, 14, 20);
   torsoGeo.rotateZ(Math.PI / 2);
@@ -48,18 +54,21 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   torso.position.set(-0.04, 0.84, 0);
   torso.scale.set(1.05, 0.97, 1.07);
   bodyPivot.add(torso);
+  woolPrimaryMeshes.push(torso);
 
   // Broad shaggy Highland shoulders & cozy neck ruff (blends body smoothly into head)
   const shoulderRuff = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 12), mats.gingerWool);
   shoulderRuff.position.set(0.38, 0.94, 0);
   shoulderRuff.scale.set(0.92, 1.02, 1.05);
   bodyPivot.add(shoulderRuff);
+  woolPrimaryMeshes.push(shoulderRuff);
 
   // Plush rounded rump wool puff
   const rumpPuff = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), mats.gingerWool);
   rumpPuff.position.set(-0.56, 0.86, 0);
   rumpPuff.scale.set(0.95, 0.94, 1.02);
   bodyPivot.add(rumpPuff);
+  woolPrimaryMeshes.push(rumpPuff);
 
   // Layered Highland wool coat fringe draping cleanly around belly, chest & flanks (cohesive ginger!)
   const tuftGeo = new THREE.SphereGeometry(0.24, 12, 10);
@@ -85,6 +94,8 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     tuft.position.set(tx, ty, tz);
     tuft.scale.set(ts, ts * 1.16, ts * 0.94);
     bodyPivot.add(tuft);
+    if (subtleShade) woolDarkMeshes.push(tuft);
+    else woolPrimaryMeshes.push(tuft);
   }
 
   // Charming Stitched Red-Tartan Collar & Tiny Brass Cowbell tucked snugly at Angus's neck crease
@@ -108,6 +119,25 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), mats.hoofDark);
   clapper.position.set(0.86, 0.41, 0);
   collarGroup.add(clapper);
+
+  // Starlight Skin Exclusive: Glowing Golden Crescent-Moon Charm & Shooting-Star Halo!
+  const starlightCharm = new THREE.Group();
+  const moonCharm = new THREE.Mesh(
+    new THREE.TorusGeometry(0.11, 0.032, 8, 16, Math.PI * 1.45),
+    mats.starlightHorn
+  );
+  moonCharm.position.set(0.89, 0.52, 0);
+  moonCharm.rotation.set(0, Math.PI * 0.5, 0.4);
+  starlightCharm.add(moonCharm);
+  // Subtle shimmering constellation crown-stars floating above Angus's shoulder ruff
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5;
+    const starDot = new THREE.Mesh(new THREE.OctahedronGeometry(0.062, 0), mats.harvestMoon);
+    starDot.position.set(0.12 + Math.cos(a) * 0.56, 1.56 + Math.sin(a * 2) * 0.06, Math.sin(a) * 0.52);
+    starlightCharm.add(starDot);
+  }
+  starlightCharm.visible = false;
+  bodyPivot.add(starlightCharm);
   bodyPivot.add(collarGroup);
 
   // 2. Four Articulated Fluffy Legs + Shaggy Fetlock Cuffs + Glossy Dark Hooves
@@ -129,16 +159,19 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     const upper = new THREE.Mesh(upperLegGeo, mats.gingerWool);
     upper.position.y = -0.22;
     legPivot.add(upper);
+    woolPrimaryMeshes.push(upper);
 
     // Shaggy wool ankle cuff draping over the hoof
     const cuff = new THREE.Mesh(fetlockGeo, mats.gingerWoolDark);
     cuff.position.y = -0.37;
     cuff.scale.set(1.06, 0.72, 1.06);
     legPivot.add(cuff);
+    woolDarkMeshes.push(cuff);
 
     const hoof = new THREE.Mesh(hoofGeo, mats.hoofDark);
     hoof.position.y = -0.49;
     legPivot.add(hoof);
+    hoofMeshes.push(hoof);
 
     bodyPivot.add(legPivot);
     legs.push(legPivot);
@@ -154,10 +187,12 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   ]);
   const tailStem = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 8, 0.06, 8, false), mats.gingerWool);
   tailPivot.add(tailStem);
+  woolPrimaryMeshes.push(tailStem);
   const tailTuft = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), mats.gingerWoolDark);
   tailTuft.position.set(-0.29, -0.47, 0);
   tailTuft.scale.set(0.92, 1.32, 0.92);
   tailPivot.add(tailTuft);
+  woolDarkMeshes.push(tailTuft);
   bodyPivot.add(tailPivot);
 
   // 4. Sculpted Hero Head Group (pivots at neck for Charge horn-lower & Moo tilt!)
@@ -168,6 +203,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 14), mats.gingerWool);
   cranium.scale.set(1.06, 0.99, 1.06);
   headPivot.add(cranium);
+  woolPrimaryMeshes.push(cranium);
 
   // Fluffy ginger cheek tufts framing Angus's snout
   const cheekGeo = new THREE.SphereGeometry(0.22, 10, 8);
@@ -176,6 +212,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     cheek.position.set(0.16, -0.13, side * 0.31);
     cheek.scale.set(0.95, 0.88, 0.85);
     headPivot.add(cheek);
+    woolPrimaryMeshes.push(cheek);
   }
 
   // Broad velvety blush-beige 3D snout + soft lower chin
@@ -220,6 +257,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     const hornBase = new THREE.Mesh(hornBaseGeo, mats.gingerWool);
     hornBase.position.set(0.03, 0.25, side * 0.29);
     headPivot.add(hornBase);
+    woolPrimaryMeshes.push(hornBase);
 
     const hornCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.03, 0.25, side * 0.3),
@@ -248,6 +286,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     hornGeo.computeVertexNormals();
     const horn = new THREE.Mesh(hornGeo, mats.hornCream);
     headPivot.add(horn);
+    hornMeshes.push(horn);
 
     // Classic dark Highland horn tip!
     const darkTip = new THREE.Mesh(hornTipGeo, mats.hoofDark);
@@ -255,6 +294,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     darkTip.rotation.z = -0.52;
     darkTip.rotation.x = side * -0.14;
     headPivot.add(darkTip);
+    hoofMeshes.push(darkTip);
   }
 
   // Floppy Cohesive Ginger Ears with soft blush inner ear felt!
@@ -269,6 +309,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   const innerL = new THREE.Mesh(innerEarGeo, mats.snoutPink);
   innerL.position.set(0.03, -0.02, 0.02);
   earLeft.add(innerL);
+  woolPrimaryMeshes.push(earLeft);
 
   const earRight = new THREE.Mesh(earGeo, mats.gingerWool);
   earRight.position.set(-0.04, 0.14, -0.47);
@@ -276,6 +317,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   const innerR = new THREE.Mesh(innerEarGeo, mats.snoutPink);
   innerR.position.set(0.03, -0.02, -0.02);
   earRight.add(innerR);
+  woolPrimaryMeshes.push(earRight);
   headPivot.add(earLeft, earRight);
 
   // Lush Layered Shaggy Highland Bangs Hinge (covers eyes; flips straight up during Moo!)
@@ -288,6 +330,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
   crownTuft.position.set(-0.04, 0.05, 0);
   crownTuft.scale.set(1.05, 0.72, 1.35);
   bangsPivot.add(crownTuft);
+  woolPrimaryMeshes.push(crownTuft);
 
   const lockGeo = new THREE.CapsuleGeometry(0.112, 0.3, 8, 12);
   const lockSpecs: [number, number, number, number, number, boolean][] = [
@@ -305,6 +348,8 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     lock.position.set(lx, ly, lz);
     lock.rotation.set(rx, 0, rz);
     bangsPivot.add(lock);
+    if (warmHighlight) woolDarkMeshes.push(lock);
+    else woolPrimaryMeshes.push(lock);
   }
 
   // 5. Cowmouflage 3D Disguise Sprigs (toggled visible when hiding in hay or heather!)
@@ -704,6 +749,24 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
 
   enableShadows(root, true, true);
 
+  let appliedSkin: CowSkin = 'classic';
+  const applySkin = (skin: CowSkin) => {
+    if (appliedSkin === skin) return;
+    appliedSkin = skin;
+    const isStar = skin === 'starlight';
+    const primaryMat = isStar ? mats.starlightWool : mats.gingerWool;
+    const darkMat = isStar ? mats.starlightWoolDark : mats.gingerWoolDark;
+    const hornMat = isStar ? mats.starlightHorn : mats.hornCream;
+    const hoofMat = isStar ? mats.starlightHorn : mats.hoofDark;
+
+    for (const m of woolPrimaryMeshes) m.material = primaryMat;
+    for (const m of woolDarkMeshes) m.material = darkMat;
+    for (const m of hornMeshes) m.material = hornMat;
+    for (const m of hoofMeshes) m.material = hoofMat;
+    collar.material = isStar ? mats.royalVelvet : mats.redTartan;
+    starlightCharm.visible = isStar;
+  };
+
   return {
     root,
     bodyPivot,
@@ -724,6 +787,7 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     royalDisguise,
     aviatorDisguise,
     heldKeySlot,
+    applySkin,
   };
 }
 
@@ -735,9 +799,14 @@ export interface FarmerRig {
   rightArm: THREE.Group;
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
+  scarfCollar: THREE.Mesh;
   scarfTail: THREE.Mesh;
+  coatMesh: THREE.Mesh;
+  sleeveMeshes: THREE.Mesh[];
   browLeft: THREE.Mesh;
   browRight: THREE.Mesh;
+  mustacheGroup: THREE.Group;
+  ladyAccessories: THREE.Group;
   hairTuft: THREE.Group;
   heldTinSlot: THREE.Group;
   wornCapSlot: THREE.Group;
@@ -830,6 +899,7 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
   // 4. Articulated Left & Right Tweed Arms + Peg Hands
   const sleeveGeo = new THREE.CapsuleGeometry(0.115, 0.4, 8, 10);
   const handGeo = new THREE.SphereGeometry(0.1, 10, 8);
+  const sleeveMeshes: THREE.Mesh[] = [];
   const makeArm = (zOff: number): THREE.Group => {
     const pivot = new THREE.Group();
     pivot.position.set(0.04, 1.36, zOff);
@@ -837,6 +907,7 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
     const sleeve = new THREE.Mesh(sleeveGeo, mats.tweed);
     sleeve.position.y = -0.24;
     pivot.add(sleeve);
+    sleeveMeshes.push(sleeve);
 
     const hand = new THREE.Mesh(handGeo, mats.skinNormal);
     hand.position.y = -0.5;
@@ -847,6 +918,26 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
   const leftArm = makeArm(0.41);
   const rightArm = makeArm(-0.41);
   bodyPivot.add(leftArm, rightArm);
+
+  // Aristocratic Lady McFluff Accessories (Pearls + Velvet Capelet — visible only on Level 4!)
+  const ladyAccessories = new THREE.Group();
+  const pearlGeo = new THREE.SphereGeometry(0.046, 8, 8);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI * 2) / 12;
+    const pearl = new THREE.Mesh(pearlGeo, mats.creamWool);
+    pearl.position.set(Math.cos(a) * 0.25, 1.47, Math.sin(a) * 0.25);
+    ladyAccessories.add(pearl);
+  }
+  const brooch = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mats.goldBrass);
+  brooch.position.set(0.28, 1.43, 0);
+  const capelet = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.44, 0.34, 14, 1, true),
+    mats.floralPink
+  );
+  capelet.position.y = 1.32;
+  ladyAccessories.add(brooch, capelet);
+  ladyAccessories.visible = false;
+  bodyPivot.add(ladyAccessories);
 
   // Slot where the Prize Shortbread Tin sits in front of his hands while patrolling
   const heldTinSlot = new THREE.Group();
@@ -889,7 +980,8 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
   browRight.position.set(0.27, 0.15, -0.13);
   headPivot.add(browLeft, browRight);
 
-  // Big Bushy Sculpted White-Grey Walrus Mustache!
+  // Big Bushy Sculpted White-Grey Walrus Mustache (hidden on Level 4 for Lady McFluff!)
+  const mustacheGroup = new THREE.Group();
   const stacheGeo = new THREE.CapsuleGeometry(0.075, 0.18, 8, 10);
   stacheGeo.rotateX(Math.PI / 2);
   const stacheL = new THREE.Mesh(stacheGeo, mats.mustacheGrey);
@@ -898,7 +990,8 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
   const stacheR = new THREE.Mesh(stacheGeo, mats.mustacheGrey);
   stacheR.position.set(0.29, -0.11, -0.11);
   stacheR.rotation.set(-0.25, 0.22, -0.12);
-  headPivot.add(stacheL, stacheR);
+  mustacheGroup.add(stacheL, stacheR);
+  headPivot.add(mustacheGroup);
 
   // Wild grey wool hair tufts visible when Flat Cap is knocked off!
   const hairTuft = new THREE.Group();
@@ -926,9 +1019,14 @@ export function createFarmerRig(mats: FeltMaterialLibrary): FarmerRig {
     rightArm,
     leftLeg,
     rightLeg,
+    scarfCollar,
     scarfTail,
+    coatMesh: coat,
+    sleeveMeshes,
     browLeft,
     browRight,
+    mustacheGroup,
+    ladyAccessories,
     hairTuft,
     heldTinSlot,
     wornCapSlot,
@@ -2125,4 +2223,325 @@ export function createVillagerRig(mats: FeltMaterialLibrary, role: VillagerRole)
     leftLeg,
     rightLeg,
   };
+}
+
+// ── LEVEL 6: SKY HIGHLANDS — FLYING COW COMPOSITE 3D MODELS ─────────────────
+
+export interface SkyBaronBiplaneRig {
+  root: THREE.Group;
+  bodyPivot: THREE.Group;
+  propellerPivot: THREE.Group;
+  scarfTail: THREE.Mesh;
+}
+
+/** Composite 3D Needle-Felted Red-Tartan Biplane piloted by Baron Von Wool (faces +X) */
+export function createSkyBaronBiplaneRig(mats: FeltMaterialLibrary): SkyBaronBiplaneRig {
+  const root = new THREE.Group();
+  const bodyPivot = new THREE.Group();
+  root.add(bodyPivot);
+
+  // 1. Tapered Fuselage + Brass Nose Cowl
+  const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.55, 14), mats.goldBrass);
+  nose.rotation.z = -Math.PI * 0.5;
+  nose.position.set(1.08, 0.85, 0);
+  bodyPivot.add(nose);
+
+  const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.48, 1.55, 10, 16), mats.redTartan);
+  fuselage.rotation.z = Math.PI * 0.5;
+  fuselage.position.set(-0.08, 0.85, 0);
+  bodyPivot.add(fuselage);
+
+  const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.15, 12), mats.redTartan);
+  tailCone.rotation.z = Math.PI * 0.5;
+  tailCone.position.set(-1.38, 0.9, 0);
+  bodyPivot.add(tailCone);
+
+  // 2. Twin Biplane Wings + Brass Struts + Tail Stabilizers
+  const upperWing = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.11, 3.65), mats.fairStripe);
+  upperWing.position.set(0.35, 1.68, 0);
+  const lowerWing = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.1, 3.25), mats.creamWool);
+  lowerWing.position.set(0.3, 0.56, 0);
+  bodyPivot.add(upperWing, lowerWing);
+
+  for (const sz of [-1.25, -0.58, 0.58, 1.25]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.14, 6), mats.goldBrass);
+    strut.position.set(0.32, 1.12, sz);
+    bodyPivot.add(strut);
+  }
+
+  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.09), mats.redTartan);
+  tailFin.position.set(-1.62, 1.24, 0);
+  const tailPlane = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 1.38), mats.creamWool);
+  tailPlane.position.set(-1.58, 0.96, 0);
+  bodyPivot.add(tailFin, tailPlane);
+
+  // Landing Gear Wheels
+  for (const sz of [-0.46, 0.46]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.55, 6), mats.darkWood);
+    leg.position.set(0.45, 0.28, sz * 0.75);
+    leg.rotation.x = sz > 0 ? -0.35 : 0.35;
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 12), mats.hoofDark);
+    wheel.rotation.x = Math.PI * 0.5;
+    wheel.position.set(0.48, 0.1, sz);
+    bodyPivot.add(leg, wheel);
+  }
+
+  // 3. Spinning Brass Propeller Pivot
+  const propellerPivot = new THREE.Group();
+  propellerPivot.position.set(1.42, 0.85, 0);
+  const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.34, 10), mats.goldBrass);
+  spinner.rotation.z = -Math.PI * 0.5;
+  spinner.position.x = 0.14;
+  const blade1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.32, 0.16), mats.darkWood);
+  const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 1.32), mats.darkWood);
+  propellerPivot.add(spinner, blade1, blade2);
+  bodyPivot.add(propellerPivot);
+
+  // 4. Baron Von Wool seated in Cockpit (Goggles, Mustache, Fluttering Scarf!)
+  const cockpitRim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.065, 8, 16), mats.leatherBrown);
+  cockpitRim.rotation.x = Math.PI * 0.5;
+  cockpitRim.position.set(-0.22, 1.3, 0);
+  bodyPivot.add(cockpitRim);
+
+  const baronHead = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mats.skinNormal);
+  baronHead.position.set(-0.2, 1.56, 0);
+  const helmet = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
+    mats.leatherBrown
+  );
+  helmet.position.set(-0.2, 1.59, 0);
+  bodyPivot.add(baronHead, helmet);
+
+  for (const s of [-1, 1]) {
+    const gog = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.024, 6, 10), mats.goldBrass);
+    gog.rotation.y = Math.PI * 0.5;
+    gog.position.set(0.03, 1.6, s * 0.095);
+    bodyPivot.add(gog);
+  }
+  const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.26, 6, 8), mats.mustacheGrey);
+  stache.rotation.x = Math.PI * 0.5;
+  stache.position.set(0.04, 1.46, 0);
+  bodyPivot.add(stache);
+
+  const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.2), mats.chefWhite);
+  scarfTail.position.set(-0.76, 1.48, 0.06);
+  bodyPivot.add(scarfTail);
+
+  enableShadows(root, true, true);
+  return { root, bodyPivot, propellerPivot, scarfTail };
+}
+
+export interface SkyRingRig {
+  root: THREE.Group;
+  ringPivot: THREE.Group;
+  innerGlowMat: THREE.MeshBasicMaterial;
+}
+
+/** Gleaming Brass & Tartan Aerial Sky Ring for Level 6 Flying Cow Circuit */
+export function createSkyRingMesh(mats: FeltMaterialLibrary): SkyRingRig {
+  const root = new THREE.Group();
+  const ringPivot = new THREE.Group();
+  root.add(ringPivot);
+
+  // Outer brass hoop (hole faces along X axis in local space!)
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.16, 12, 28), mats.goldBrass);
+  hoop.rotation.y = Math.PI * 0.5;
+  ringPivot.add(hoop);
+
+  // Tartan cloth accent bands around hoop
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI * 2) / 4;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mats.harvestMoon);
+    star.position.set(0, Math.cos(a) * 2.12, Math.sin(a) * 2.12);
+    ringPivot.add(star);
+
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.065, 8, 12), mats.redTartan);
+    band.position.set(0, Math.cos(a + Math.PI * 0.25) * 1.92, Math.sin(a + Math.PI * 0.25) * 1.92);
+    band.rotation.x = a + Math.PI * 0.25;
+    ringPivot.add(band);
+  }
+
+  const innerGlowMat = new THREE.MeshBasicMaterial({
+    color: '#ffe27a',
+    transparent: true,
+    opacity: 0.34,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const innerDisc = new THREE.Mesh(new THREE.RingGeometry(1.38, 1.82, 24), innerGlowMat);
+  innerDisc.rotation.y = Math.PI * 0.5;
+  ringPivot.add(innerDisc);
+
+  enableShadows(root, true, false);
+  return { root, ringPivot, innerGlowMat };
+}
+
+/** Quilted 3D Needle-Felted Tartan Hot-Air Balloon for Level 6 */
+export function createSkyBalloonMesh(mats: FeltMaterialLibrary, colorIndex: number): THREE.Group {
+  const g = new THREE.Group();
+  const envMat =
+    colorIndex % 3 === 0 ? mats.redTartan : colorIndex % 3 === 1 ? mats.floralPink : mats.skyTeal;
+
+  // Plump ribbed hot-air balloon envelope
+  const envelope = new THREE.Mesh(new THREE.SphereGeometry(1.72, 18, 14), envMat);
+  envelope.position.y = 2.65;
+  envelope.scale.set(1.0, 1.18, 1.0);
+  g.add(envelope);
+
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.52, 0.9, 14), mats.creamWool);
+  skirt.position.y = 1.08;
+  g.add(skirt);
+
+  // Decorative brass equator band + top finial
+  const eqBand = new THREE.Mesh(new THREE.TorusGeometry(1.74, 0.08, 8, 24), mats.goldBrass);
+  eqBand.rotation.x = Math.PI * 0.5;
+  eqBand.position.y = 2.68;
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mats.goldBrass);
+  finial.position.y = 4.72;
+  g.add(eqBand, finial);
+
+  // Glowing warm burner flame inside throat
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 8), mats.windowGlow);
+  flame.position.y = 0.68;
+  g.add(flame);
+
+  // Woven wicker gondola basket + 4 suspension ropes
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.72, 0.92), mats.woodPlank);
+  basket.position.y = -0.32;
+  g.add(basket);
+
+  for (const [rx, rz] of [
+    [-0.4, -0.4],
+    [0.4, -0.4],
+    [-0.4, 0.4],
+    [0.4, 0.4],
+  ]) {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.05, 6), mats.ropeCream);
+    rope.position.set(rx, 0.42, rz);
+    g.add(rope);
+  }
+
+  enableShadows(g, true, true);
+  return g;
+}
+
+/** Floating Highland Cloud-Spire Brass Sky-Bell (Level 6 Interactive Gadget!) */
+export function createSkyBellSpireMesh(mats: FeltMaterialLibrary): {
+  root: THREE.Group;
+  actionPivot: THREE.Group;
+  beaconRing: THREE.Mesh;
+} {
+  const root = new THREE.Group();
+
+  // Fluffy Cloud-Island Pedestal
+  for (const [ox, oy, oz, r] of [
+    [0, -0.35, 0, 1.45],
+    [-1.1, -0.5, 0.3, 1.05],
+    [1.1, -0.48, -0.25, 1.08],
+    [0, -0.55, 1.0, 0.95],
+  ]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mats.cloudFluff);
+    puff.position.set(ox, oy, oz);
+    root.add(puff);
+  }
+
+  // Timber & Tartan Belfry Frame
+  for (const sx of [-1.05, 1.05]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 2.95, 8), mats.darkWood);
+    post.position.set(sx, 1.45, 0);
+    root.add(post);
+  }
+  const crossbeam = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.24, 0.34), mats.darkWood);
+  crossbeam.position.set(0, 2.88, 0);
+  const miniRoof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 0.92, 4), mats.redTartan);
+  miniRoof.position.set(0, 3.45, 0);
+  miniRoof.rotation.y = Math.PI * 0.25;
+  root.add(crossbeam, miniRoof);
+
+  // Swinging Giant Brass Sky-Bell!
+  const actionPivot = new THREE.Group();
+  actionPivot.position.set(0, 2.74, 0);
+  const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.86, 1.15, 16), mats.goldBrass);
+  bellBody.position.y = -0.68;
+  const bellLip = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.09, 8, 18), mats.goldBrass);
+  bellLip.rotation.x = Math.PI * 0.5;
+  bellLip.position.y = -1.24;
+  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mats.hoofDark);
+  clapper.position.y = -1.32;
+  actionPivot.add(bellBody, bellLip, clapper);
+  root.add(actionPivot);
+
+  const beaconRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.75, 2.15, 28),
+    new THREE.MeshBasicMaterial({
+      color: '#ffe27a',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  beaconRing.rotation.x = -Math.PI * 0.5;
+  beaconRing.position.y = 0.45;
+  root.add(beaconRing);
+
+  enableShadows(root, true, true);
+  return { root, actionPivot, beaconRing };
+}
+
+/** Giant Quilted Harvest Moon + Starry Leap Archway for Level 6 "Cow Jumped Over the Moon!" Finale */
+export function createHarvestMoonArchMesh(mats: FeltMaterialLibrary): {
+  root: THREE.Group;
+  beaconRing: THREE.Mesh;
+} {
+  const root = new THREE.Group();
+
+  // Giant Warm Quilted Felt Harvest Moon positioned just east of the Leap Zone!
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(4.35, 24, 20), mats.harvestMoon);
+  moon.position.set(3.2, 2.4, 0);
+  root.add(moon);
+
+  // Cute recessed felt lunar crater rings on the moon's face
+  const craterSpecs: [number, number, number, number][] = [
+    [-0.95, 3.65, 1.45, 0.85],
+    [-0.55, 1.55, -1.65, 0.65],
+    [-1.12, 2.55, -0.35, 0.52],
+    [-0.45, 4.1, -1.1, 0.48],
+  ];
+  for (const [ox, oy, oz, r] of craterSpecs) {
+    const crater = new THREE.Mesh(new THREE.TorusGeometry(r, 0.14, 8, 16), mats.pieCrust);
+    crater.position.set(3.2 + ox * 3.85, oy, oz);
+    crater.lookAt(0, oy, oz * 0.5);
+    root.add(crater);
+  }
+
+  // Golden Starry Leap Archway right in front of the Moon!
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.18, 10, 28), mats.starlightHorn);
+  arch.rotation.y = Math.PI * 0.5;
+  arch.position.set(-1.6, 2.1, 0);
+  root.add(arch);
+
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI * 2) / 8;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), mats.harvestMoon);
+    star.position.set(-1.6, 2.1 + Math.cos(a) * 2.95, Math.sin(a) * 2.95);
+    root.add(star);
+  }
+
+  const beaconRing = new THREE.Mesh(
+    new THREE.RingGeometry(2.0, 2.55, 28),
+    new THREE.MeshBasicMaterial({
+      color: '#fff1a8',
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  beaconRing.rotation.y = Math.PI * 0.5;
+  beaconRing.position.set(-1.6, 2.1, 0);
+  root.add(beaconRing);
+
+  enableShadows(root, false, false);
+  return { root, beaconRing };
 }

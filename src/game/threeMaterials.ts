@@ -58,6 +58,11 @@ export interface FeltMaterialLibrary {
   porcelainBlue: THREE.MeshPhysicalMaterial;
   airshipDeck: THREE.MeshStandardMaterial;
   topiaryGreen: THREE.MeshPhysicalMaterial;
+  starlightWool: THREE.MeshPhysicalMaterial;
+  starlightWoolDark: THREE.MeshPhysicalMaterial;
+  starlightHorn: THREE.MeshStandardMaterial;
+  harvestMoon: THREE.MeshStandardMaterial;
+  skyTeal: THREE.MeshPhysicalMaterial;
   dispose: () => void;
 }
 
@@ -941,6 +946,110 @@ export function createFeltMaterials(renderer: THREE.WebGLRenderer): FeltMaterial
         roughness: 0.92,
         sheen: 0.7,
         sheenColor: new THREE.Color('#9ed48a'),
+      })
+    ),
+    // Unlockable Reward Skin: Starlight Moon-Cow needle-felted cosmic indigo wool with stitched golden stars!
+    starlightWool: (() => {
+      const [sc, sctx] = makeCanvas(256, 256);
+      sctx.fillStyle = '#252c58';
+      sctx.fillRect(0, 0, 256, 256);
+      const sr = mulberry32(6061);
+      for (let i = 0; i < 48; i++) {
+        sctx.fillStyle = i % 2 === 0 ? 'rgba(72,90,168,0.28)' : 'rgba(20,24,58,0.28)';
+        sctx.beginPath();
+        sctx.arc(sr() * 256, sr() * 256, 16 + sr() * 34, 0, Math.PI * 2);
+        sctx.fill();
+      }
+      drawFibers(
+        sctx,
+        256,
+        256,
+        [
+          'rgba(116,144,232,0.45)',
+          'rgba(48,58,122,0.45)',
+          'rgba(248,220,126,0.34)',
+          'rgba(168,188,255,0.28)',
+        ],
+        480,
+        6062,
+        7,
+        16
+      );
+      // Stitched 4-point golden constellation stars across the felt fleece!
+      for (let i = 0; i < 34; i++) {
+        const sx = sr() * 256;
+        const sy = sr() * 256;
+        const r = 2.2 + sr() * 3.4;
+        sctx.fillStyle = i % 3 === 0 ? '#fff5cc' : '#ffd86b';
+        sctx.beginPath();
+        sctx.arc(sx, sy, r * 0.45, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.strokeStyle = i % 3 === 0 ? 'rgba(255,248,214,0.88)' : 'rgba(255,216,107,0.82)';
+        sctx.lineWidth = 1.25;
+        sctx.beginPath();
+        sctx.moveTo(sx - r * 1.4, sy);
+        sctx.lineTo(sx + r * 1.4, sy);
+        sctx.moveTo(sx, sy - r * 1.4);
+        sctx.lineTo(sx, sy + r * 1.4);
+        sctx.stroke();
+      }
+      const starTex = regTex(sc, 2, 2, true);
+      return regMat(
+        new THREE.MeshPhysicalMaterial({
+          map: starTex,
+          bumpMap: feltBump,
+          bumpScale: 0.065,
+          roughness: 0.82,
+          metalness: 0.08,
+          sheen: 1.0,
+          sheenRoughness: 0.55,
+          sheenColor: new THREE.Color('#ffd97a'),
+          emissive: new THREE.Color('#1c2454'),
+          emissiveIntensity: 0.35,
+        })
+      );
+    })(),
+    starlightWoolDark: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#1b2148',
+        bumpMap: feltBump,
+        bumpScale: 0.065,
+        roughness: 0.86,
+        metalness: 0.1,
+        sheen: 0.92,
+        sheenRoughness: 0.6,
+        sheenColor: new THREE.Color('#8ea8ff'),
+        emissive: new THREE.Color('#13193b'),
+        emissiveIntensity: 0.28,
+      })
+    ),
+    starlightHorn: regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#f8d568',
+        roughness: 0.2,
+        metalness: 0.88,
+        emissive: new THREE.Color('#b88218'),
+        emissiveIntensity: 0.22,
+      })
+    ),
+    harvestMoon: regMat(
+      new THREE.MeshStandardMaterial({
+        color: '#fff1b8',
+        bumpMap: feltBump,
+        bumpScale: 0.08,
+        roughness: 0.72,
+        emissive: new THREE.Color('#f7c654'),
+        emissiveIntensity: 0.52,
+      })
+    ),
+    skyTeal: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#34899e',
+        bumpMap: feltBump,
+        bumpScale: 0.05,
+        roughness: 0.84,
+        sheen: 0.72,
+        sheenColor: new THREE.Color('#9ee8f5'),
       })
     ),
     dispose: () => {

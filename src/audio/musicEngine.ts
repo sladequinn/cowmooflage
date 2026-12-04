@@ -3,7 +3,7 @@
 // staccato bassoon, acoustic guitar, Celtic tin whistle, soft accordion, walking upright bass,
 // gentle brushed snare, and playful woodblock taps. Three seamlessly loopable tracks.
 
-export type MusicTrackId = 'menu' | 'level1' | 'level2' | 'level3' | 'level4' | 'level5';
+export type MusicTrackId = 'menu' | 'level1' | 'level2' | 'level3' | 'level4' | 'level5' | 'level6';
 
 const BPM = 112;
 const EIGHTH_SEC = 60 / BPM / 2; // ~0.26786s per eighth note
@@ -632,6 +632,97 @@ function buildLevel5Track(): TrackPattern {
   return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
 }
 
+/**
+ * TRACK 7: LEVEL 6 (Sky Highlands — Over the Moon!) — "Over the Moon Reels"
+ * Jubilant, soaring D Major / A Mixolydian aerial Scottish reel with sparkling tin whistle arpeggios,
+ * bright acoustic guitar, sweeping accordion swells, and playful woodblock rhythm!
+ */
+function buildLevel6Track(): TrackPattern {
+  const S = 64;
+  const bass = fillAt<number>(makeEmpty(S), [
+    [0, N.D2], [2, N.A2], [4, N.Fs2], [6, N.A2],
+    [8, N.G2], [10, N.D3], [12, N.B2], [14, N.D3],
+    [16, N.A2], [18, N.E2], [20, N.Cs3], [22, N.E2],
+    [24, N.D2], [26, N.Fs2], [28, N.A2], [30, N.Fs2],
+    [32, N.B2], [34, N.Fs2], [36, N.D3], [38, N.Fs2],
+    [40, N.G2], [42, N.B2], [44, N.D3], [46, N.B2],
+    [48, N.E2], [50, N.G2], [52, N.A2], [54, N.Cs3],
+    [56, N.D2], [58, N.A2], [60, N.D3], [62, N.A2],
+  ]);
+
+  const pianoChords = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.D4, N.Fs4, N.A4]], [4, [N.D4, N.Fs4, N.A4]],
+    [8, [N.D4, N.G4, N.B4]], [12, [N.D4, N.G4, N.B4]],
+    [16, [N.Cs4, N.E4, N.A4]], [20, [N.E4, N.G4, N.A4]],
+    [24, [N.D4, N.Fs4, N.A4]], [28, [N.D4, N.Fs4, N.A4]],
+    [32, [N.D4, N.Fs4, N.B4]], [36, [N.D4, N.Fs4, N.B4]],
+    [40, [N.D4, N.G4, N.B4]], [44, [N.D4, N.G4, N.B4]],
+    [48, [N.E4, N.G4, N.B4]], [52, [N.Cs4, N.E4, N.A4]],
+    [56, [N.D4, N.Fs4, N.A4]], [60, [N.D4, N.Fs4, N.A4]],
+  ]);
+
+  const whistle = fillAt<number>(makeEmpty(S), [
+    [0, N.D5], [1, N.Fs5], [2, N.A5], [4, N.D6], [6, N.B5], [7, N.A5],
+    [8, N.G5], [10, N.B5], [12, N.D6], [14, N.B5],
+    [16, N.A5], [17, N.B5], [18, N.Cs5 + 12], [20, N.A5], [22, N.G5],
+    [24, N.Fs5], [26, N.A5], [28, N.D6],
+    [32, N.B5], [33, N.A5], [34, N.Fs5], [36, N.D5], [38, N.Fs5],
+    [40, N.G5], [41, N.A5], [42, N.B5], [44, N.D6], [46, N.B5],
+    [48, N.G5], [50, N.E5], [52, N.A5], [53, N.B5], [54, N.Cs5 + 12],
+    [56, N.D6], [58, N.A5], [60, N.D6],
+  ]);
+
+  const guitarArp = fillAt<number>(makeEmpty(S), [
+    [0, N.D3], [1, N.A3], [2, N.Fs4], [4, N.D3], [5, N.A3], [6, N.Fs4],
+    [8, N.G3], [9, N.D4], [10, N.B4], [12, N.G3], [13, N.D4], [14, N.B4],
+    [16, N.A3], [17, N.E4], [18, N.Cs4], [20, N.A3], [21, N.E4], [22, N.G4],
+    [24, N.D3], [25, N.A3], [26, N.Fs4], [28, N.D3], [29, N.A3], [30, N.Fs4],
+    [32, N.B3], [33, N.Fs4], [34, N.D4], [36, N.B3], [37, N.Fs4], [38, N.D4],
+    [40, N.G3], [41, N.D4], [42, N.B4], [44, N.G3], [45, N.D4], [46, N.B4],
+    [48, N.E3], [49, N.B3], [50, N.G4], [52, N.A3], [53, N.E4], [54, N.Cs4],
+    [56, N.D3], [57, N.A3], [58, N.Fs4], [60, N.D4], [62, N.A3],
+  ]);
+
+  const pizz = fillAt<number>(makeEmpty(S), [
+    [2, N.Fs5], [6, N.A5], [10, N.G5], [14, N.B5],
+    [18, N.E5], [22, N.A5], [26, N.Fs5], [30, N.D5],
+    [34, N.D5], [38, N.Fs5], [42, N.G5], [46, N.B5],
+    [50, N.G5], [54, N.A5], [58, N.Fs5], [62, N.A5],
+  ]);
+
+  const bassoon = fillAt<number>(makeEmpty(S), [
+    [4, N.D4], [6, N.A3],
+    [12, N.B3], [14, N.G3],
+    [20, N.Cs4], [22, N.A3],
+    [28, N.Fs3], [30, N.A3], [31, N.B3],
+    [36, N.D4], [38, N.B3],
+    [44, N.G3], [46, N.D4],
+    [52, N.E4], [54, N.Cs4],
+    [58, N.D4], [60, N.A3], [62, N.Fs3],
+  ]);
+
+  const accordion = fillAt<number[]>(makeEmpty(S), [
+    [0, [N.D4, N.A4]], [8, [N.G4, N.B4]], [16, [N.E4, N.A4]], [24, [N.D4, N.Fs4]],
+    [32, [N.D4, N.B4]], [40, [N.G4, N.D5]], [48, [N.E4, N.G4]], [56, [N.D4, N.A4]],
+  ]);
+
+  const brush = fillAt<number>(makeEmpty(S), [
+    [2, 0.62], [6, 0.68], [10, 0.62], [14, 0.68],
+    [18, 0.62], [22, 0.68], [26, 0.62], [30, 0.72],
+    [34, 0.62], [38, 0.68], [42, 0.62], [46, 0.68],
+    [50, 0.62], [54, 0.68], [58, 0.62], [62, 0.72],
+  ]);
+
+  const woodblock = fillAt<number>(makeEmpty(S), [
+    [0, 1], [3, 2], [6, 2], [11, 1], [15, 2],
+    [16, 1], [19, 2], [22, 2], [27, 1], [31, 2],
+    [32, 1], [35, 2], [38, 2], [43, 1], [47, 2],
+    [48, 1], [51, 2], [54, 2], [59, 1], [61, 2], [63, 2],
+  ]);
+
+  return { steps: S, bass, pianoChords, guitarArp, pizz, bassoon, whistle, accordion, brush, woodblock };
+}
+
 const TRACKS: Record<MusicTrackId, TrackPattern> = {
   menu: buildMenuTrack(),
   level1: buildLevel1Track(),
@@ -639,6 +730,7 @@ const TRACKS: Record<MusicTrackId, TrackPattern> = {
   level3: buildLevel3Track(),
   level4: buildLevel4Track(),
   level5: buildLevel5Track(),
+  level6: buildLevel6Track(),
 };
 
 export class FolkMusicEngine {
