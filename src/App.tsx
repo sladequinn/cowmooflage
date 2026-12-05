@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Flame, Home, Lock, Music, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Home, Music, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
+import { MainMenu } from './components/MainMenu';
 import { SpeechOverlay } from './components/SpeechOverlay';
 import type { SpeechOverlayHandle } from './components/SpeechOverlay';
 import { TodoCloth } from './components/TodoCloth';
@@ -16,8 +17,6 @@ const SKIN_UNLOCK_KEY = 'cowmouflage_skin_unlocked';
 const ACTIVE_SKIN_KEY = 'cowmouflage_active_skin';
 const HARD_UNLOCK_KEY = 'cowmouflage_hard_unlocked';
 const HARD_MODE_KEY = 'cowmouflage_hard_mode';
-
-const ALL_LEVELS: LevelId[] = [1, 2, 3, 4, 5, 6];
 
 const LEVEL_META: Record<
   LevelId,
@@ -391,6 +390,12 @@ export default function App() {
     inputRef.current.mooQueued = true;
   }, []);
 
+  const triggerPreviewMoo = useCallback(() => {
+    soundEngine.unlock();
+    if (worldRef.current.started) return;
+    inputRef.current.mooQueued = true;
+  }, []);
+
   const triggerCharge = useCallback(() => {
     soundEngine.unlock();
     if (!worldRef.current.started) return;
@@ -437,8 +442,22 @@ export default function App() {
         e.preventDefault();
       }
       if (!worldRef.current.started) {
-        if (code === 'Enter' || code === 'Space') {
+        if (code === 'Enter') {
           handlePlayFromMenu();
+        } else if (code === 'Space' || code === 'KeyM') {
+          if (!e.repeat) triggerPreviewMoo();
+        } else if ((code === 'ArrowRight' || code === 'KeyD') && !e.repeat) {
+          if (maxUnlockedLevel > 1) {
+            const next = (((worldRef.current.level % maxUnlockedLevel) + 1) as LevelId);
+            handleMenuSelectLevel(next);
+          }
+        } else if ((code === 'ArrowLeft' || code === 'KeyA') && !e.repeat) {
+          if (maxUnlockedLevel > 1) {
+            const prev = (
+              worldRef.current.level > 1 ? worldRef.current.level - 1 : maxUnlockedLevel
+            ) as LevelId;
+            handleMenuSelectLevel(prev);
+          }
         }
         return;
       }
@@ -479,7 +498,16 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [triggerMoo, triggerCharge, handleResetYard, handlePlayFromMenu, handleReturnToMenu]);
+  }, [
+    triggerMoo,
+    triggerPreviewMoo,
+    triggerCharge,
+    handleResetYard,
+    handlePlayFromMenu,
+    handleReturnToMenu,
+    handleMenuSelectLevel,
+    maxUnlockedLevel,
+  ]);
 
   // Mount Three.js 3D needle-felted diorama + 60fps sim / 12fps stop-motion rig loop
   useEffect(() => {
@@ -574,7 +602,6 @@ export default function App() {
 
   const nextLevelId = level < 6 ? ((level + 1) as LevelId) : null;
   const currentMeta = LEVEL_META[level];
-  const nextLockedLevel = maxUnlockedLevel < 6 ? ((maxUnlockedLevel + 1) as LevelId) : null;
 
   return (
     <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#e7d8bc]">
@@ -752,186 +779,26 @@ export default function App() {
         </div>
       )}
 
-      {/* Simple Storybook Main Menu — COWMOOFLAGE */}
+      {/* Wicked Cool Full-Viewport Live Diorama Main Menu — COWMOOFLAGE */}
       {!started && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#231810]/45 p-4">
-          <div className="felt-card felt-stitch-border relative w-full max-w-[408px] rounded-2xl p-5 sm:p-7 text-center shadow-2xl">
-            {/* Tiny stitched tartan ribbon accent */}
-            <div
-              aria-hidden="true"
-              className="mx-auto mb-3 h-2.5 w-16 rounded-full bg-[#b6342c] border border-[#f4ebd8]/70"
-            />
-
-            <h1 className="font-storybook font-bold text-3xl sm:text-[38px] text-[#3b2515] tracking-tight leading-none">
-              COWMOOFLAGE
-            </h1>
-            <p className="mt-1.5 text-sm font-medium text-[#634832]">
-              Hide in the felt, startle the locals, ruffle the Highlands.
-            </p>
-
-            {/* 6-Level Sequential Selector (Levels unlock in order 1 -> 6) */}
-            <div className="mt-4 grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-[#e3d4b8]/75 border border-[#8c6b47]/25">
-              {ALL_LEVELS.map((lvl) => {
-                const unlocked = lvl <= maxUnlockedLevel;
-                const active = level === lvl;
-                const meta = LEVEL_META[lvl];
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => handleMenuSelectLevel(lvl)}
-                    title={unlocked ? meta.banner : meta.lockHint}
-                    className={`min-h-[42px] rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
-                      !unlocked
-                        ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
-                        : active
-                          ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
-                          : 'text-[#6c5138] hover:text-[#3b2515]'
-                    }`}
-                  >
-                    {!unlocked && <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-                    <span>{meta.menu}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Unlockable Skin & Hard Mode Selectors (Reward for beating Level 6!) */}
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-              <div className="p-1 rounded-xl bg-[#e3d4b8]/70 border border-[#8c6b47]/20 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleSelectSkin('classic')}
-                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap ${
-                    cowSkin === 'classic'
-                      ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
-                      : 'text-[#6c5138] hover:text-[#3b2515]'
-                  }`}
-                >
-                  Classic
-                </button>
-                <button
-                  type="button"
-                  disabled={!skinUnlocked}
-                  onClick={() => handleSelectSkin('starlight')}
-                  title={
-                    skinUnlocked
-                      ? 'Starlight Moon-Cow Skin'
-                      : 'Beat Level 6 to unlock Starlight Moon-Cow Skin'
-                  }
-                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
-                    !skinUnlocked
-                      ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
-                      : cowSkin === 'starlight'
-                        ? 'bg-[#2a3361] text-[#ffe07d] shadow-sm'
-                        : 'text-[#6c5138] hover:text-[#3b2515]'
-                  }`}
-                >
-                  {skinUnlocked ? (
-                    <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Starlight</span>
-                </button>
-              </div>
-
-              <div className="p-1 rounded-xl bg-[#e3d4b8]/70 border border-[#8c6b47]/20 flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => handleSelectHardMode(false)}
-                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap ${
-                    !hardMode
-                      ? 'bg-[#faf2e2] text-[#3b2515] shadow-sm'
-                      : 'text-[#6c5138] hover:text-[#3b2515]'
-                  }`}
-                >
-                  Normal
-                </button>
-                <button
-                  type="button"
-                  disabled={!hardUnlocked}
-                  onClick={() => handleSelectHardMode(true)}
-                  title={
-                    hardUnlocked
-                      ? 'Hard Mode: Faster patrols & wider vision cones'
-                      : 'Beat Level 6 to unlock Hard Mode'
-                  }
-                  className={`flex-1 min-h-[36px] rounded-lg px-2 text-[11.5px] font-bold transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
-                    !hardUnlocked
-                      ? 'text-[#8c745c] opacity-65 cursor-not-allowed'
-                      : hardMode
-                        ? 'bg-[#a62d24] text-[#fff8eb] shadow-sm'
-                        : 'text-[#6c5138] hover:text-[#3b2515]'
-                  }`}
-                >
-                  {hardUnlocked ? (
-                    <Flame className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Hard</span>
-                </button>
-              </div>
-            </div>
-
-            {nextLockedLevel ? (
-              <p className="mt-1.5 text-[11px] font-medium text-[#7b5d42]">
-                {LEVEL_META[nextLockedLevel].lockHint} to open {LEVEL_META[nextLockedLevel].menu}
-              </p>
-            ) : !skinUnlocked ? (
-              <p className="mt-1.5 text-[11px] font-medium text-[#7b5d42]">
-                Beat Level 6 to unlock Starlight Skin &amp; Hard Mode
-              </p>
-            ) : null}
-
-            {/* Primary Play CTA */}
-            <button
-              type="button"
-              onClick={handlePlayFromMenu}
-              className="mt-3.5 w-full min-h-[50px] felt-button-amber rounded-xl px-6 py-3 font-storybook font-bold text-lg text-[#fff8eb] tracking-wide whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
-            >
-              Play {currentMeta.short}
-              {hardMode ? ' (Hard)' : ''}
-            </button>
-
-            {/* Clean Audio Row + Controls Summary */}
-            <div className="mt-4 pt-3.5 border-t border-dashed border-[#856242]/35 flex flex-col items-center gap-2.5">
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleToggleMusic}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold text-[#4e3724] hover:bg-[#e5d6ba]/70 transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <Music className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{musicOn ? 'Music: On' : 'Music: Off'}</span>
-                </button>
-                <span aria-hidden="true" className="text-[#9b7b5c]">
-                  ·
-                </span>
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold text-[#4e3724] hover:bg-[#e5d6ba]/70 transition-colors flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  {muted ? (
-                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>{muted ? 'Sound: Off' : 'Sound: On'}</span>
-                </button>
-              </div>
-
-              <p className="text-[11.5px] font-medium text-[#6f533b]">
-                {isTouchOrCompact
-                  ? 'Stick · Trot  ·  Bonk! · Charge  ·  Moo! · Startle'
-                  : 'WASD / Arrows · Trot  ·  Shift / E · Headbutt  ·  Space · Moo'}
-              </p>
-            </div>
-          </div>
-        </div>
+        <MainMenu
+          selectedLevel={level}
+          maxUnlockedLevel={maxUnlockedLevel}
+          cowSkin={cowSkin}
+          skinUnlocked={skinUnlocked}
+          hardMode={hardMode}
+          hardUnlocked={hardUnlocked}
+          musicOn={musicOn}
+          muted={muted}
+          isTouchOrCompact={isTouchOrCompact}
+          onSelectLevel={handleMenuSelectLevel}
+          onPlay={handlePlayFromMenu}
+          onPreviewMoo={triggerPreviewMoo}
+          onSelectSkin={handleSelectSkin}
+          onSelectHardMode={handleSelectHardMode}
+          onToggleMusic={handleToggleMusic}
+          onToggleMute={handleToggleMute}
+        />
       )}
 
       {/* Ergonomic Mobile Touch Controls */}

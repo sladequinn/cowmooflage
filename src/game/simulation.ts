@@ -2527,8 +2527,44 @@ function updateCow(
     }
   }
 
-  if (input.mooQueued && world.started && cow.mooCooldown <= 0) {
-    triggerMoo(world, wasHidden || shouldHide);
+  if (input.mooQueued && cow.mooCooldown <= 0) {
+    if (world.started) {
+      triggerMoo(world, wasHidden || shouldHide);
+    } else {
+      // Playful Main Menu preview Moo!
+      cow.mooTimer = 0.72;
+      cow.mooCooldown = 0.55;
+      world.screenShake = Math.max(world.screenShake, 4.5);
+      soundEngine.playMoo(false);
+      spawnParticles(world, [
+        {
+          kind: 'mooRing',
+          x: cow.x,
+          y: cow.y - 6,
+          z: 22 + (cow.flightZ ?? 0),
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          size: 18,
+          maxSize: 135,
+          life: 0,
+          maxLife: 0.48,
+          color: world.cowSkin === 'starlight' ? '#ffe07d' : '#fff4d6',
+          rot: 0,
+          vrot: 0,
+        },
+      ]);
+      spawnWoolBurst(
+        world,
+        cow.x,
+        cow.y,
+        8,
+        world.cowSkin === 'starlight'
+          ? ['#ffe07d', '#8697dc', '#ffffff']
+          : ['#f4ebd8', '#c86428', '#f2cf78'],
+        0.75
+      );
+    }
   }
   input.mooQueued = false;
 }

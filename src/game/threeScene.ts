@@ -1652,9 +1652,26 @@ export function createThreeDiorama(
   };
 
   const snapCameraToWorld = (world: WorldState) => {
-    camTarget.set(toThreeX(world.cow.x), 0.75, toThreeZ(world.cow.y));
     const [offY, offZ] = getCamOffset(camera.aspect);
-    camPos.set(camTarget.x, camTarget.y + offY, camTarget.z + offZ);
+    if (!world.started) {
+      const heroX = toThreeX(world.cow.x);
+      const heroZ = toThreeZ(world.cow.y);
+      const desktopShiftX = camera.aspect >= 1.15 ? -3.1 : 0;
+      const mobileShiftZ = camera.aspect < 1.15 ? 2.4 : 0;
+      camTarget.set(
+        heroX + desktopShiftX,
+        world.level === 6 ? 2.15 : 0.95,
+        heroZ + mobileShiftZ
+      );
+      camPos.set(
+        camTarget.x + 2.8,
+        camTarget.y + (camera.aspect >= 1.15 ? 7.6 : 9.4),
+        camTarget.z + (camera.aspect >= 1.15 ? 11.4 : 13.0)
+      );
+    } else {
+      camTarget.set(toThreeX(world.cow.x), 0.75, toThreeZ(world.cow.y));
+      camPos.set(camTarget.x, camTarget.y + offY, camTarget.z + offZ);
+    }
     camera.position.copy(camPos);
     camera.lookAt(camTarget);
     keyLight.target.position.copy(camTarget);
@@ -2471,18 +2488,36 @@ export function createThreeDiorama(
     // 12. Smooth Zoomed-In 3D Follow Camera (or Cozy Orbit on Main Menu!) + Dynamic Shadow Centering
     const [offY, offZ] = getCamOffset(camera.aspect);
     if (!world.started) {
-      const orbitAngle = t * 0.18;
-      const focusX = toThreeX(world.level === 6 ? 1050 : 940);
-      const focusZ = toThreeZ(world.level === 6 ? 680 : 590);
-      camDesiredTarget.set(focusX, world.level === 6 ? 2.1 : 0.85, focusZ);
-      camTarget.x = THREE.MathUtils.damp(camTarget.x, camDesiredTarget.x, 3.2, dt);
-      camTarget.y = THREE.MathUtils.damp(camTarget.y, camDesiredTarget.y, 3.2, dt);
-      camTarget.z = THREE.MathUtils.damp(camTarget.z, camDesiredTarget.z, 3.2, dt);
-      camera.position.set(
-        camTarget.x + Math.sin(orbitAngle) * 15.5,
-        camTarget.y + offY + 1.8,
-        camTarget.z + Math.cos(orbitAngle) * 15.5
+      // Hero Diorama Showcase Camera: frames Angus & chapter setpiece in the open right/upper viewport!
+      const sway = Math.sin(t * 0.24) * 0.42;
+      const isWide = camera.aspect >= 1.15;
+      const anchorX =
+        world.level === 6
+          ? toThreeX(cow.x * 0.65 + 1050 * 0.35)
+          : toThreeX(cow.x * 0.72 + 940 * 0.28);
+      const anchorZ =
+        world.level === 6
+          ? toThreeZ(cow.y * 0.65 + 680 * 0.35)
+          : toThreeZ(cow.y * 0.72 + 640 * 0.28);
+      const desktopShiftX = isWide ? -3.1 : 0;
+      const mobileShiftZ = isWide ? 0.35 : 2.5;
+      camDesiredTarget.set(
+        anchorX + desktopShiftX,
+        world.level === 6 ? 2.15 : 0.95,
+        anchorZ + mobileShiftZ
       );
+      camTarget.x = THREE.MathUtils.damp(camTarget.x, camDesiredTarget.x, 3.6, dt);
+      camTarget.y = THREE.MathUtils.damp(camTarget.y, camDesiredTarget.y, 3.6, dt);
+      camTarget.z = THREE.MathUtils.damp(camTarget.z, camDesiredTarget.z, 3.6, dt);
+
+      const radius = isWide ? 11.8 : 13.6;
+      const height = isWide ? (world.level === 6 ? 7.0 : 7.6) : 9.4;
+      const desiredCamX = camTarget.x + Math.sin(sway + 0.24) * radius;
+      const desiredCamY = camTarget.y + height + Math.sin(t * 0.38) * 0.35;
+      const desiredCamZ = camTarget.z + Math.cos(sway + 0.24) * radius;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamX, 3.2, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamY, 3.2, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamZ, 3.2, dt);
       camera.lookAt(camTarget);
     } else if (world.transitionMode === 'moon_leap') {
       // Majestic "Cow Jumped Over the Moon" Camera!
@@ -2577,6 +2612,17 @@ export function createThreeDiorama(
       }
       callouts.push({ id, speaker, text, variant, x: sx, y: sy });
     };
+
+    if (!world.started && cow.mooTimer > 0.18) {
+      pushProjected(
+        'cow',
+        cowX,
+        2.55 + cowFlightY,
+        cowZ,
+        world.cowSkin === 'starlight' ? 'STARLIGHT MOOO!!' : 'MOOO!!',
+        world.cowSkin === 'starlight' ? 'gold' : 'cream'
+      );
+    }
 
     if (world.started) {
       // Angus status / Moo bubble
