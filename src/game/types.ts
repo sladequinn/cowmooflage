@@ -5,7 +5,7 @@ export interface Vec2 {
 
 export type LevelId = 1 | 2 | 3 | 4 | 5 | 6;
 
-export type CowSkin = 'classic' | 'starlight';
+export type CowSkin = 'classic' | 'starlight' | 'golden';
 
 export type HideSpotKind = 'hay' | 'heather' | 'rope' | 'topiary' | 'cloud';
 
@@ -156,6 +156,15 @@ export interface SkyBalloon {
   colorIndex: number;
 }
 
+/** Secret hidden Scottish Golden Thistle collectible (1 per chapter!) */
+export interface GoldenThistleState {
+  x: number;
+  y: number;
+  z: number;
+  collected: boolean;
+  bobPhase: number;
+}
+
 export interface GardenPatch {
   x: number;
   y: number;
@@ -224,6 +233,8 @@ export interface CowState {
   flightZ?: number; // Vertical height during Level 4 ascent, Level 5 takeoff, & Level 6 flying!
   bankAngle?: number; // Wing roll bank during Level 6 aerial turns
   barrelRoll?: number; // 360-degree spin progress during Level 6 boost dash
+  mooCharge: number; // 0..1 hold-to-charge Mega-Moo inhale!
+  megaMooTimer: number; // Visual aura timer right after blasting a Mega-Moo
 }
 
 export type FarmerMode =
@@ -264,6 +275,13 @@ export interface FarmerState {
   calloutText: string | null;
   calloutTimer: number;
   dismayedOnce?: boolean;
+  /** Yellow '?' double-take suspicion meter (0..1 before spotting!) */
+  suspicion: number;
+  suspicionPlucked: boolean;
+  /** Hard Mode Level 6 cloud-sweep investigation target */
+  investigateX?: number;
+  investigateY?: number;
+  investigateTimer?: number;
 }
 
 export type VillagerRole =
@@ -420,7 +438,9 @@ export interface InputState {
   moveX: number;
   moveY: number;
   mooQueued: boolean;
+  mooHeld: boolean;
   chargeQueued: boolean;
+  peekOverview: boolean;
 }
 
 export interface WorldState {
@@ -469,4 +489,12 @@ export interface WorldState {
   transitionMode?: 'none' | 'castle_to_airship' | 'airship_takeoff' | 'moon_leap';
   transitionTimer?: number;
   transitionTriggeredNext?: boolean;
+  /** Slapstick micro hit-stop freeze-frame timer */
+  hitStopTimer: number;
+  /** Secret chapter Golden Thistle collectible */
+  goldenThistle: GoldenThistleState;
+  /** Tabletop diorama overview peek active */
+  peekOverview: boolean;
+  /** Level 6 Baron biplane smoke puff timer */
+  biplaneSmokeTimer: number;
 }

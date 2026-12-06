@@ -63,6 +63,9 @@ export interface FeltMaterialLibrary {
   starlightHorn: THREE.MeshStandardMaterial;
   harvestMoon: THREE.MeshStandardMaterial;
   skyTeal: THREE.MeshPhysicalMaterial;
+  goldenFleece: THREE.MeshPhysicalMaterial;
+  goldenFleeceDark: THREE.MeshPhysicalMaterial;
+  thistlePurple: THREE.MeshPhysicalMaterial;
   dispose: () => void;
 }
 
@@ -1050,6 +1053,75 @@ export function createFeltMaterials(renderer: THREE.WebGLRenderer): FeltMaterial
         roughness: 0.84,
         sheen: 0.72,
         sheenColor: new THREE.Color('#9ee8f5'),
+      })
+    ),
+    // Unlockable 6-Thistle Reward Coat: Spun Golden Fleece with stitched shimmer!
+    goldenFleece: (() => {
+      const [gc, gctx] = makeCanvas(256, 256);
+      gctx.fillStyle = '#e5b23e';
+      gctx.fillRect(0, 0, 256, 256);
+      const gr = mulberry32(7771);
+      for (let i = 0; i < 44; i++) {
+        gctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,148,0.34)' : 'rgba(186,126,24,0.22)';
+        gctx.beginPath();
+        gctx.arc(gr() * 256, gr() * 256, 18 + gr() * 32, 0, Math.PI * 2);
+        gctx.fill();
+      }
+      drawFibers(
+        gctx,
+        256,
+        256,
+        [
+          'rgba(255,246,196,0.65)',
+          'rgba(246,204,88,0.55)',
+          'rgba(178,120,22,0.38)',
+          'rgba(255,255,236,0.45)',
+        ],
+        520,
+        7772,
+        7,
+        18
+      );
+      const gTex = regTex(gc, 2, 2, true);
+      return regMat(
+        new THREE.MeshPhysicalMaterial({
+          map: gTex,
+          bumpMap: feltBump,
+          bumpScale: 0.06,
+          roughness: 0.62,
+          metalness: 0.24,
+          sheen: 1.0,
+          sheenRoughness: 0.45,
+          sheenColor: new THREE.Color('#fff5c2'),
+          emissive: new THREE.Color('#7a5108'),
+          emissiveIntensity: 0.2,
+        })
+      );
+    })(),
+    goldenFleeceDark: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#c48d22',
+        bumpMap: feltBump,
+        bumpScale: 0.06,
+        roughness: 0.68,
+        metalness: 0.2,
+        sheen: 0.9,
+        sheenRoughness: 0.52,
+        sheenColor: new THREE.Color('#ffe89c'),
+        emissive: new THREE.Color('#5c3c05'),
+        emissiveIntensity: 0.16,
+      })
+    ),
+    thistlePurple: regMat(
+      new THREE.MeshPhysicalMaterial({
+        color: '#8f3ca8',
+        bumpMap: feltBump,
+        bumpScale: 0.05,
+        roughness: 0.78,
+        sheen: 0.95,
+        sheenColor: new THREE.Color('#f4b6ff'),
+        emissive: new THREE.Color('#4a145c'),
+        emissiveIntensity: 0.28,
       })
     ),
     dispose: () => {

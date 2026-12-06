@@ -1,15 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Home, Music, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Award, Map as MapIcon, Music, Pause, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
+import { EdgePointers } from './components/EdgePointers';
+import type { EdgePointersHandle } from './components/EdgePointers';
 import { MainMenu } from './components/MainMenu';
+import { PauseModal } from './components/PauseModal';
 import { SpeechOverlay } from './components/SpeechOverlay';
 import type { SpeechOverlayHandle } from './components/SpeechOverlay';
 import { TodoCloth } from './components/TodoCloth';
 import { TouchControls } from './components/TouchControls';
+import {
+  countFoundThistles,
+  getRosetteForTime,
+  isGoldenFleeceUnlocked,
+  loadProgress,
+  saveProgress,
+} from './game/gameProgress';
+import type { ProgressMap, RosetteTier } from './game/gameProgress';
 import { createInitialTodos, createInitialWorld, stepWorld } from './game/simulation';
 import { createThreeDiorama } from './game/threeScene';
 import type { ThreeDioramaController } from './game/threeScene';
 import type { CowSkin, InputState, LevelId, TodoProgress, WorldState } from './game/types';
+
+interface VictorySummary {
+  seconds: number;
+  level: LevelId;
+  caughtCount: number;
+  hardMode: boolean;
+  rosette: RosetteTier;
+  isNewBest: boolean;
+  neverSpotted: boolean;
+}
+
+function formatRosetteName(tier: RosetteTier): string {
+  if (tier === 'gold') return 'Gold Rosette';
+  if (tier === 'silver') return 'Silver Rosette';
+  if (tier === 'bronze') return 'Bronze Rosette';
+  return '';
+}
 
 const LEGACY_LEVEL2_UNLOCK_KEY = 'cowmouflage_lv2_unlocked';
 const MAX_LEVEL_UNLOCK_KEY = 'cowmouflage_max_level';
@@ -101,25 +129,32 @@ function readBoolStorage(key: string): boolean {
   }
 }
 
-function readActiveSkin(unlocked: boolean): CowSkin {
-  if (!unlocked) return 'classic';
+function readActiveSkin(starlightUnlocked: boolean, goldenUnlocked: boolean): CowSkin {
   try {
-    return window.localStorage.getItem(ACTIVE_SKIN_KEY) === 'starlight' ? 'starlight' : 'classic';
+    const saved = window.localStorage.getItem(ACTIVE_SKIN_KEY);
+    if (saved === 'golden' && goldenUnlocked) return 'golden';
+    if (saved === 'starlight' && starlightUnlocked) return 'starlight';
+    return 'classic';
   } catch {
     return 'classic';
   }
 }
 
 export default function App() {
+  const initialProgress = loadProgress();
   const initialSkinUnlocked = readBoolStorage(SKIN_UNLOCK_KEY);
+  const initialGoldenUnlocked = isGoldenFleeceUnlocked(initialProgress);
   const initialHardUnlocked = readBoolStorage(HARD_UNLOCK_KEY);
-  const initialSkin = readActiveSkin(initialSkinUnlocked);
+  const initialSkin = readActiveSkin(initialSkinUnlocked, initialGoldenUnlocked);
   const initialHardMode = initialHardUnlocked && readBoolStorage(HARD_MODE_KEY);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const worldRef = useRef<WorldState>(createInitialWorld(false, 1, initialHardMode, initialSkin));
+  const worldRef = useRef<WorldState>(
+    createInitialWorld(false, 1, initialHardMode, initialSkin, initialProgress[1].thistleFound)
+  );
   const dioramaRef = useRef<ThreeDioramaController | null>(null);
   const speechOverlayRef = useRef<SpeechOverlayHandle | null>(null);
+  const edgePointersRef = useRef<EdgePointersHandle | null>(null);
 
   const keysRef = useRef<Set<string>>(new Set());
   const touchVecRef = useRef({ x: 0, y: 0 });
@@ -127,30 +162,49 @@ export default function App() {
     moveX: 0,
     moveY: 0,
     mooQueued: false,
+    mooHeld: false,
     chargeQueued: false,
+    peekOverview: false,
   });
 
   const [started, setStarted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [mapPeek, setMapPeek] = useState(false);
   const [level, setLevel] = useState<LevelId>(1);
   const [maxUnlockedLevel, setMaxUnlockedLevel] = useState<LevelId>(readMaxUnlockedLevel);
+  const [progress, setProgress] = useState<ProgressMap>(initialProgress);
   const [skinUnlocked, setSkinUnlocked] = useState<boolean>(initialSkinUnlocked);
   const [cowSkin, setCowSkin] = useState<CowSkin>(initialSkin);
   const [hardUnlocked, setHardUnlocked] = useState<boolean>(initialHardUnlocked);
   const [hardMode, setHardMode] = useState<boolean>(initialHardMode);
+
+  const progressRef = useRef<ProgressMap>(initialProgress);
   const cowSkinRef = useRef<CowSkin>(initialSkin);
   const hardModeRef = useRef<boolean>(initialHardMode);
   const skinUnlockedRef = useRef<boolean>(initialSkinUnlocked);
+  const pausedRef = useRef<boolean>(false);
+  const mapPeekToggleRef = useRef<boolean>(false);
+  const lastClearResultRef = useRef<{
+    level: LevelId;
+    rosette: RosetteTier;
+    isNewBest: boolean;
+    neverSpotted: boolean;
+  } | null>(null);
 
   const [muted, setMuted] = useState(false);
   const [musicOn, setMusicOn] = useState(true);
   const [cowmouflaged, setCowmouflaged] = useState(false);
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(true);
   const [todos, setTodos] = useState<TodoProgress>(() => createInitialTodos(1));
-  const [victorySeconds, setVictorySeconds] = useState<number | null>(null);
+  const [victorySummary, setVictorySummary] = useState<VictorySummary | null>(null);
   const [levelBanner, setLevelBanner] = useState<string | null>(null);
+  const [thistleToast, setThistleToast] = useState<string | null>(null);
   const [caughtNotice, setCaughtNotice] = useState<{ reason: string; count: number } | null>(null);
   const [transitionFade, setTransitionFade] = useState(false);
   const transitioningRef = useRef(false);
+
+  const goldenUnlocked = isGoldenFleeceUnlocked(progress);
+  const thistlesFoundCount = countFoundThistles(progress);
 
   useEffect(() => {
     const check = () => {
@@ -202,12 +256,108 @@ export default function App() {
     }, 3400);
   }, []);
 
+  const showThistleToast = useCallback((msg: string) => {
+    setThistleToast(msg);
+    window.setTimeout(() => {
+      setThistleToast((curr) => (curr === msg ? null : curr));
+    }, 4200);
+  }, []);
+
   const showCaughtNotice = useCallback((reason: string, count: number) => {
     setCaughtNotice({ reason, count });
     window.setTimeout(() => {
       setCaughtNotice((curr) => (curr && curr.count === count ? null : curr));
     }, 2900);
   }, []);
+
+  const clearLiveInputs = useCallback(() => {
+    keysRef.current.clear();
+    touchVecRef.current.x = 0;
+    touchVecRef.current.y = 0;
+    inputRef.current.moveX = 0;
+    inputRef.current.moveY = 0;
+    inputRef.current.mooHeld = false;
+    inputRef.current.mooQueued = false;
+    inputRef.current.chargeQueued = false;
+    inputRef.current.peekOverview = false;
+    mapPeekToggleRef.current = false;
+    setMapPeek(false);
+  }, []);
+
+  const recordChapterClear = useCallback(
+    (elapsedSeconds: number, completedLevel: LevelId, caughtCount: number) => {
+      const curr = progressRef.current;
+      const prevRec = curr[completedLevel];
+      const isHard = hardModeRef.current;
+      const prevBest = isHard ? prevRec.bestTimeHard : prevRec.bestTimeNormal;
+      const isNewBest = prevBest === null || elapsedSeconds < prevBest;
+      const neverSpotted = caughtCount === 0;
+      const rosette = getRosetteForTime(completedLevel, elapsedSeconds);
+
+      const updated: ProgressMap = {
+        ...curr,
+        [completedLevel]: {
+          ...prevRec,
+          bestTimeNormal: !isHard && isNewBest ? elapsedSeconds : prevRec.bestTimeNormal,
+          bestTimeHard: isHard && isNewBest ? elapsedSeconds : prevRec.bestTimeHard,
+          neverSpotted: prevRec.neverSpotted || neverSpotted,
+        },
+      };
+      progressRef.current = updated;
+      setProgress(updated);
+      saveProgress(updated);
+
+      lastClearResultRef.current = {
+        level: completedLevel,
+        rosette,
+        isNewBest,
+        neverSpotted,
+      };
+
+      if (completedLevel === 1) {
+        const badge = formatRosetteName(rosette);
+        showTempBanner(
+          `East Gate Open! ${elapsedSeconds.toFixed(1)}s · ${badge}${neverSpotted ? ' · Never Spotted!' : ''}`
+        );
+      }
+    },
+    [showTempBanner]
+  );
+
+  const handleThistleCollected = useCallback(
+    (foundLevel: LevelId) => {
+      const curr = progressRef.current;
+      const wasUnlocked = isGoldenFleeceUnlocked(curr);
+      if (curr[foundLevel].thistleFound) return;
+
+      const updated: ProgressMap = {
+        ...curr,
+        [foundLevel]: {
+          ...curr[foundLevel],
+          thistleFound: true,
+        },
+      };
+      progressRef.current = updated;
+      setProgress(updated);
+      saveProgress(updated);
+
+      const total = countFoundThistles(updated);
+      if (!wasUnlocked && total >= 6) {
+        cowSkinRef.current = 'golden';
+        setCowSkin('golden');
+        worldRef.current.cowSkin = 'golden';
+        try {
+          window.localStorage.setItem(ACTIVE_SKIN_KEY, 'golden');
+        } catch {
+          // ignore storage errors
+        }
+        showThistleToast('All 6 Golden Thistles Found! Golden Fleece Coat Unlocked!');
+      } else {
+        showThistleToast(`Secret Golden Thistle Found! (${total}/6)`);
+      }
+    },
+    [showThistleToast]
+  );
 
   const unlockUpTo = useCallback((target: LevelId) => {
     setMaxUnlockedLevel((prev) => {
@@ -251,6 +401,7 @@ export default function App() {
     (nextSkin: CowSkin) => {
       soundEngine.unlock();
       if (nextSkin === 'starlight' && !skinUnlocked) return;
+      if (nextSkin === 'golden' && !isGoldenFleeceUnlocked(progressRef.current)) return;
       cowSkinRef.current = nextSkin;
       setCowSkin(nextSkin);
       worldRef.current.cowSkin = nextSkin;
@@ -289,14 +440,24 @@ export default function App() {
       } else {
         soundEngine.playReset();
       }
-      const fresh = createInitialWorld(autoStart, nextLevel, hardModeRef.current, cowSkinRef.current);
+      clearLiveInputs();
+      pausedRef.current = false;
+      setPaused(false);
+      const fresh = createInitialWorld(
+        autoStart,
+        nextLevel,
+        hardModeRef.current,
+        cowSkinRef.current,
+        progressRef.current[nextLevel].thistleFound
+      );
       worldRef.current = fresh;
       dioramaRef.current?.rebuildForWorld(fresh);
       speechOverlayRef.current?.update([]);
+      edgePointersRef.current?.update([]);
       setLevel(nextLevel);
       setStarted(autoStart);
       setCowmouflaged(false);
-      setVictorySeconds(null);
+      setVictorySummary(null);
       setCaughtNotice(null);
       setTodos(createInitialTodos(nextLevel));
       if (autoStart) {
@@ -307,7 +468,7 @@ export default function App() {
         );
       }
     },
-    [showTempBanner]
+    [showTempBanner, clearLiveInputs]
   );
 
   const unlockAndEnterNextLevel = useCallback(
@@ -332,10 +493,17 @@ export default function App() {
       soundEngine.unlock();
       if (nextLevel > maxUnlockedLevel) return;
       if (worldRef.current.level === nextLevel) return;
-      const preview = createInitialWorld(false, nextLevel, hardModeRef.current, cowSkinRef.current);
+      const preview = createInitialWorld(
+        false,
+        nextLevel,
+        hardModeRef.current,
+        cowSkinRef.current,
+        progressRef.current[nextLevel].thistleFound
+      );
       worldRef.current = preview;
       dioramaRef.current?.rebuildForWorld(preview);
       speechOverlayRef.current?.update([]);
+      edgePointersRef.current?.update([]);
       setLevel(nextLevel);
       setTodos(createInitialTodos(nextLevel));
     },
@@ -344,16 +512,26 @@ export default function App() {
 
   const handlePlayFromMenu = useCallback(() => {
     soundEngine.unlock();
+    clearLiveInputs();
+    pausedRef.current = false;
+    setPaused(false);
     const targetLevel: LevelId =
       worldRef.current.level <= maxUnlockedLevel ? worldRef.current.level : 1;
-    const fresh = createInitialWorld(true, targetLevel, hardModeRef.current, cowSkinRef.current);
+    const fresh = createInitialWorld(
+      true,
+      targetLevel,
+      hardModeRef.current,
+      cowSkinRef.current,
+      progressRef.current[targetLevel].thistleFound
+    );
     worldRef.current = fresh;
     dioramaRef.current?.rebuildForWorld(fresh);
     speechOverlayRef.current?.update([]);
+    edgePointersRef.current?.update([]);
     setLevel(targetLevel);
     setStarted(true);
     setCowmouflaged(false);
-    setVictorySeconds(null);
+    setVictorySummary(null);
     setCaughtNotice(null);
     setTodos(createInitialTodos(targetLevel));
     soundEngine.playMoo(false);
@@ -362,32 +540,58 @@ export default function App() {
         ? `${LEVEL_META[targetLevel].banner} (Hard Mode)`
         : LEVEL_META[targetLevel].banner
     );
-  }, [showTempBanner, maxUnlockedLevel]);
+  }, [showTempBanner, maxUnlockedLevel, clearLiveInputs]);
 
   const handleReturnToMenu = useCallback(() => {
     soundEngine.unlock();
     soundEngine.playReset();
+    clearLiveInputs();
+    pausedRef.current = false;
+    setPaused(false);
+    const lvl = worldRef.current.level;
     const preview = createInitialWorld(
       false,
-      worldRef.current.level,
+      lvl,
       hardModeRef.current,
-      cowSkinRef.current
+      cowSkinRef.current,
+      progressRef.current[lvl].thistleFound
     );
     worldRef.current = preview;
     dioramaRef.current?.rebuildForWorld(preview);
     speechOverlayRef.current?.update([]);
+    edgePointersRef.current?.update([]);
     setStarted(false);
     setCowmouflaged(false);
-    setVictorySeconds(null);
+    setVictorySummary(null);
     setCaughtNotice(null);
     setLevelBanner(null);
     setTodos(createInitialTodos(preview.level));
+  }, [clearLiveInputs]);
+
+  const handleTogglePause = useCallback(() => {
+    if (!worldRef.current.started) return;
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    setPaused(next);
+    if (next) {
+      clearLiveInputs();
+    }
+  }, [clearLiveInputs]);
+
+  const handleToggleMapPeek = useCallback(() => {
+    if (!worldRef.current.started || pausedRef.current) return;
+    const next = !mapPeekToggleRef.current;
+    mapPeekToggleRef.current = next;
+    setMapPeek(next);
   }, []);
 
-  const triggerMoo = useCallback(() => {
+  const handleTouchMooHoldChange = useCallback((held: boolean) => {
     soundEngine.unlock();
-    if (!worldRef.current.started) return;
-    inputRef.current.mooQueued = true;
+    if (!worldRef.current.started || pausedRef.current) {
+      inputRef.current.mooHeld = false;
+      return;
+    }
+    inputRef.current.mooHeld = held;
   }, []);
 
   const triggerPreviewMoo = useCallback(() => {
@@ -398,7 +602,7 @@ export default function App() {
 
   const triggerCharge = useCallback(() => {
     soundEngine.unlock();
-    if (!worldRef.current.started) return;
+    if (!worldRef.current.started || pausedRef.current) return;
     inputRef.current.chargeQueued = true;
   }, []);
 
@@ -428,7 +632,7 @@ export default function App() {
     touchVecRef.current.y = y;
   }, []);
 
-  // Keyboard bindings: WASD / Arrows to trot, Space to Moo, Shift / E to Headbutt Charge, R to Reset, Esc to Menu
+  // Keyboard bindings: WASD / Arrows to trot, Hold Space for Mega-Moo, Shift / E to Headbutt, Tab / Z for Tabletop Map, R to Reset, Esc to Pause
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const code = e.code;
@@ -437,7 +641,8 @@ export default function App() {
         code === 'ArrowDown' ||
         code === 'ArrowLeft' ||
         code === 'ArrowRight' ||
-        code === 'Space'
+        code === 'Space' ||
+        (code === 'Tab' && worldRef.current.started && !pausedRef.current)
       ) {
         e.preventDefault();
       }
@@ -461,8 +666,18 @@ export default function App() {
         }
         return;
       }
-      if (code === 'Space' && !e.repeat) {
-        triggerMoo();
+      if (code === 'Escape' && !e.repeat) {
+        handleTogglePause();
+        return;
+      }
+      if (pausedRef.current) {
+        return;
+      }
+      if (code === 'Space') {
+        if (!e.repeat) {
+          soundEngine.unlock();
+          inputRef.current.mooHeld = true;
+        }
         return;
       }
       if ((code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyE') && !e.repeat) {
@@ -473,21 +688,18 @@ export default function App() {
         handleResetYard();
         return;
       }
-      if (code === 'Escape' && !e.repeat) {
-        handleReturnToMenu();
-        return;
-      }
       keysRef.current.add(code);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        inputRef.current.mooHeld = false;
+      }
       keysRef.current.delete(e.code);
     };
 
     const onBlur = () => {
-      keysRef.current.clear();
-      touchVecRef.current.x = 0;
-      touchVecRef.current.y = 0;
+      clearLiveInputs();
     };
 
     window.addEventListener('keydown', onKeyDown, { passive: false });
@@ -499,13 +711,13 @@ export default function App() {
       window.removeEventListener('blur', onBlur);
     };
   }, [
-    triggerMoo,
     triggerPreviewMoo,
     triggerCharge,
     handleResetYard,
     handlePlayFromMenu,
-    handleReturnToMenu,
+    handleTogglePause,
     handleMenuSelectLevel,
+    clearLiveInputs,
     maxUnlockedLevel,
   ]);
 
@@ -536,58 +748,89 @@ export default function App() {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      const keys = keysRef.current;
-      let kx = 0;
-      let ky = 0;
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
-      if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
-      if (keys.has('KeyW') || keys.has('ArrowUp')) ky -= 1;
-      if (keys.has('KeyS') || keys.has('ArrowDown')) ky += 1;
+      const isPaused = pausedRef.current && worldRef.current.started;
 
-      const tx = touchVecRef.current.x;
-      const ty = touchVecRef.current.y;
-      inputRef.current.moveX = Math.abs(tx) > 0.04 ? tx : kx;
-      inputRef.current.moveY = Math.abs(ty) > 0.04 ? ty : ky;
+      if (!isPaused) {
+        const keys = keysRef.current;
+        let kx = 0;
+        let ky = 0;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) ky -= 1;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) ky += 1;
 
-      stepWorld(worldRef.current, inputRef.current, dt, {
-        onTodosChange: (next) => setTodos(next),
-        onVictory: (secs, completedLevel) => {
-          setVictorySeconds(secs);
-          if (completedLevel < 6) {
-            unlockUpTo((completedLevel + 1) as LevelId);
-          } else if (completedLevel === 6) {
-            unlockLevel6Rewards();
-          }
-        },
-        onEnterNextLevel: (nextLvl) => unlockAndEnterNextLevel(nextLvl),
-        onTransitionStart: (mode) => {
-          if (mode === 'castle_to_airship') {
-            unlockUpTo(5);
-            showTempBanner('Hoisting up to the Grand Tartan Airship!');
-          } else if (mode === 'airship_takeoff') {
-            unlockUpTo(6);
-            showTempBanner('Cleared for Takeoff! Flying into the Sky Highlands!');
-          } else if (mode === 'moon_leap') {
-            showTempBanner('The Cow Jumped Over the Moon!');
-          }
-        },
-        onCaught: (reason, count) => showCaughtNotice(reason, count),
-      });
+        const tx = touchVecRef.current.x;
+        const ty = touchVecRef.current.y;
+        inputRef.current.moveX = Math.abs(tx) > 0.04 ? tx : kx;
+        inputRef.current.moveY = Math.abs(ty) > 0.04 ? ty : ky;
+        inputRef.current.peekOverview =
+          mapPeekToggleRef.current || keys.has('Tab') || keys.has('KeyZ');
 
-      if (worldRef.current.cow.cowmouflaged !== lastHiddenFlag) {
-        lastHiddenFlag = worldRef.current.cow.cowmouflaged;
-        setCowmouflaged(lastHiddenFlag);
+        stepWorld(worldRef.current, inputRef.current, dt, {
+          onTodosChange: (next) => setTodos(next),
+          onChapterCleared: (secs, completedLevel, caughtCount) => {
+            recordChapterClear(secs, completedLevel, caughtCount);
+          },
+          onVictory: (secs, completedLevel, caughtCount) => {
+            const clearInfo =
+              lastClearResultRef.current && lastClearResultRef.current.level === completedLevel
+                ? lastClearResultRef.current
+                : {
+                    rosette: getRosetteForTime(completedLevel, secs),
+                    isNewBest: false,
+                    neverSpotted: caughtCount === 0,
+                  };
+            setVictorySummary({
+              seconds: secs,
+              level: completedLevel,
+              caughtCount,
+              hardMode: hardModeRef.current,
+              rosette: clearInfo.rosette,
+              isNewBest: clearInfo.isNewBest,
+              neverSpotted: clearInfo.neverSpotted,
+            });
+            if (completedLevel < 6) {
+              unlockUpTo((completedLevel + 1) as LevelId);
+            } else if (completedLevel === 6) {
+              unlockLevel6Rewards();
+            }
+          },
+          onThistleCollected: (foundLvl) => handleThistleCollected(foundLvl),
+          onEnterNextLevel: (nextLvl) => unlockAndEnterNextLevel(nextLvl),
+          onTransitionStart: (mode) => {
+            if (mode === 'castle_to_airship') {
+              unlockUpTo(5);
+              showTempBanner('Hoisting up to the Grand Tartan Airship!');
+            } else if (mode === 'airship_takeoff') {
+              unlockUpTo(6);
+              showTempBanner('Cleared for Takeoff! Flying into the Sky Highlands!');
+            } else if (mode === 'moon_leap') {
+              showTempBanner('The Cow Jumped Over the Moon!');
+            }
+          },
+          onCaught: (reason, count) => showCaughtNotice(reason, count),
+        });
+
+        if (worldRef.current.cow.cowmouflaged !== lastHiddenFlag) {
+          lastHiddenFlag = worldRef.current.cow.cowmouflaged;
+          setCowmouflaged(lastHiddenFlag);
+        }
       }
 
-      const callouts = diorama.syncFromWorld(worldRef.current, dt);
+      const { callouts, edgeMarkers } = diorama.syncFromWorld(
+        worldRef.current,
+        isPaused ? 0 : dt
+      );
       speechOverlayRef.current?.update(callouts);
+      edgePointersRef.current?.update(isPaused ? [] : edgeMarkers);
       diorama.render();
 
       scheduledId = diorama.scheduleNext(tick);
     };
 
-    const initialCallouts = diorama.syncFromWorld(worldRef.current, 0.016);
-    speechOverlayRef.current?.update(initialCallouts);
+    const initialSync = diorama.syncFromWorld(worldRef.current, 0.016);
+    speechOverlayRef.current?.update(initialSync.callouts);
+    edgePointersRef.current?.update(initialSync.edgeMarkers);
     diorama.render();
     scheduledId = diorama.scheduleNext(tick);
 
@@ -598,7 +841,15 @@ export default function App() {
       diorama.dispose();
       dioramaRef.current = null;
     };
-  }, [unlockAndEnterNextLevel, unlockUpTo, unlockLevel6Rewards, showCaughtNotice, showTempBanner]);
+  }, [
+    unlockAndEnterNextLevel,
+    unlockUpTo,
+    unlockLevel6Rewards,
+    recordChapterClear,
+    handleThistleCollected,
+    showCaughtNotice,
+    showTempBanner,
+  ]);
 
   const nextLevelId = level < 6 ? ((level + 1) as LevelId) : null;
   const currentMeta = LEVEL_META[level];
@@ -628,12 +879,29 @@ export default function App() {
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleReturnToMenu}
-              aria-label="Main Menu"
+              onClick={handleTogglePause}
+              aria-label="Pause game"
+              title="Pause (Esc)"
               className="felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
             >
-              <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Menu</span>
+              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Pause</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleMapPeek}
+              aria-pressed={mapPeek}
+              aria-label={mapPeek ? 'Close tabletop overview' : 'Open tabletop overview'}
+              title="Tabletop Map Peek (Tab / Z)"
+              className={`felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8] ${
+                mapPeek
+                  ? 'bg-[#d48b1f] text-[#fff8eb] border-[#fff0c8]/80'
+                  : 'text-[#463120] hover:bg-[#faf3e4]'
+              }`}
+            >
+              <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{mapPeek ? 'Close Map' : 'Map'}</span>
             </button>
 
             {maxUnlockedLevel > 1 && (
@@ -641,7 +909,7 @@ export default function App() {
                 type="button"
                 onClick={handleCycleUnlockedLevel}
                 title="Switch unlocked level"
-                className="felt-card felt-stitch-border min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
+                className="felt-card felt-stitch-border hidden sm:flex items-center min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
               >
                 {currentMeta.short}
                 {hardMode ? ' · Hard' : ''}
@@ -672,20 +940,40 @@ export default function App() {
             <button
               type="button"
               onClick={handleResetYard}
-              className="felt-card felt-stitch-border min-h-[44px] px-3 sm:px-3.5 py-2 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
+              aria-label="Restart chapter"
+              className="felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
             >
               <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden md:inline">Reset</span>
             </button>
           </div>
         </header>
       )}
 
+      {/* Off-Screen Objective Compass Pointers & Tabletop Map-Peek Landmarks (z-24) */}
+      <EdgePointers ref={edgePointersRef} />
+
       {/* Top-Layer Character Speech Bubbles (z-30 — ALWAYS overlays above To-Do List & HUD!) */}
       <SpeechOverlay ref={speechOverlayRef} />
 
+      {/* Secret Golden Thistle Discovery Toast (z-36) */}
+      {started && thistleToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 top-[max(5rem,env(safe-area-inset-top))] sm:top-6 z-[36] flex justify-center px-4"
+        >
+          <div className="rounded-2xl border-2 border-dashed border-[#ffe68a]/85 bg-[#632c80] px-5 py-2.5 text-center shadow-[0_8px_22px_rgba(32,12,48,0.45)] flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#ffe37d] shrink-0" aria-hidden="true" />
+            <p className="font-storybook font-bold text-sm sm:text-base text-[#fff8e0] leading-tight">
+              {thistleToast}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Slapstick SPOTTED / BUSTED Consequence Stamp (z-35) */}
-      {started && caughtNotice && (
+      {started && caughtNotice && !thistleToast && (
         <div
           role="alert"
           className="pointer-events-none fixed inset-x-0 top-[max(5.2rem,env(safe-area-inset-top))] sm:top-6 z-[35] flex justify-center px-4"
@@ -702,7 +990,7 @@ export default function App() {
       )}
 
       {/* Brief Level Transition Banner */}
-      {started && levelBanner && !caughtNotice && victorySeconds === null && (
+      {started && levelBanner && !caughtNotice && !thistleToast && victorySummary === null && (
         <div
           role="status"
           aria-live="polite"
@@ -716,20 +1004,39 @@ export default function App() {
         </div>
       )}
 
-      {/* Non-blocking Level Victory Ribbon (Levels 2, 3, 4, and Grand Finale Level 5) */}
-      {started && victorySeconds !== null && (
+      {/* Non-blocking Level Victory Ribbon with Rosette Medal, Best Time & Stealth Stamp */}
+      {started && victorySummary !== null && !paused && (
         <div
           role="status"
           aria-live="polite"
           className="pointer-events-none fixed inset-x-0 top-[max(5.2rem,env(safe-area-inset-top))] sm:top-5 z-[35] flex justify-center px-4"
         >
-          <div className="pointer-events-auto felt-card felt-stitch-border rounded-2xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-center gap-3 max-w-lg text-center shadow-xl">
-            <div className="text-left">
+          <div className="pointer-events-auto felt-card felt-stitch-border rounded-2xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-center gap-3.5 max-w-xl text-center shadow-xl">
+            <div className="text-left min-w-0">
               <p className="font-storybook font-bold text-base sm:text-lg text-[#432a18] leading-tight">
                 {currentMeta.victoryTitle}
               </p>
-              <p className="text-xs font-medium text-[#6e523a] tabular-nums">
-                Completed in {victorySeconds.toFixed(1)}s{hardMode ? ' (Hard Mode)' : ''} ·{' '}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-[#5a3d24] tabular-nums">
+                <span className="inline-flex items-center gap-1 font-bold text-[#9a6312]">
+                  <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{formatRosetteName(victorySummary.rosette)}</span>
+                </span>
+                <span aria-hidden="true" className="text-[#96785a]">·</span>
+                <span>
+                  {victorySummary.seconds.toFixed(1)}s
+                  {victorySummary.isNewBest ? ' (New Best!)' : ''}
+                  {victorySummary.hardMode ? ' · Hard' : ''}
+                </span>
+                <span aria-hidden="true" className="text-[#96785a]">·</span>
+                <span className={victorySummary.neverSpotted ? 'text-[#2e6338] font-bold' : ''}>
+                  {victorySummary.neverSpotted
+                    ? 'Never Spotted!'
+                    : `Spotted ${victorySummary.caughtCount}×`}
+                </span>
+                <span aria-hidden="true" className="text-[#96785a]">·</span>
+                <span className="text-[#783794]">Thistles {thistlesFoundCount}/6</span>
+              </div>
+              <p className="mt-0.5 text-[11.5px] font-medium text-[#75573c]">
                 {currentMeta.victorySubtitle}
               </p>
             </div>
@@ -779,6 +1086,24 @@ export default function App() {
         </div>
       )}
 
+      {/* Proper Pause Modal (Esc / Pause Button) */}
+      {started && paused && (
+        <PauseModal
+          level={level}
+          hardMode={hardMode}
+          thistleFound={progress[level].thistleFound}
+          thistlesTotal={thistlesFoundCount}
+          musicOn={musicOn}
+          muted={muted}
+          isTouchOrCompact={isTouchOrCompact}
+          onResume={handleTogglePause}
+          onRestart={handleResetYard}
+          onReturnToMenu={handleReturnToMenu}
+          onToggleMusic={handleToggleMusic}
+          onToggleMute={handleToggleMute}
+        />
+      )}
+
       {/* Wicked Cool Full-Viewport Live Diorama Main Menu — COWMOOFLAGE */}
       {!started && (
         <MainMenu
@@ -786,6 +1111,8 @@ export default function App() {
           maxUnlockedLevel={maxUnlockedLevel}
           cowSkin={cowSkin}
           skinUnlocked={skinUnlocked}
+          goldenUnlocked={goldenUnlocked}
+          progress={progress}
           hardMode={hardMode}
           hardUnlocked={hardUnlocked}
           musicOn={musicOn}
@@ -802,50 +1129,42 @@ export default function App() {
       )}
 
       {/* Ergonomic Mobile Touch Controls */}
-      {started && isTouchOrCompact && (
+      {started && !paused && isTouchOrCompact && (
         <TouchControls
           onMoveVector={handleTouchMove}
-          onMoo={triggerMoo}
+          onMooHoldChange={handleTouchMooHoldChange}
           onCharge={triggerCharge}
           cowmouflaged={cowmouflaged}
         />
       )}
 
       {/* Quiet desktop keyboard hint */}
-      {started && !isTouchOrCompact && (
+      {started && !paused && !isTouchOrCompact && (
         <div className="pointer-events-none fixed bottom-3 inset-x-0 z-20 flex justify-center">
           <p className="text-xs font-semibold text-[#fff6e4] drop-shadow-[0_1px_3px_rgba(32,20,10,0.85)] tracking-wide">
             {level === 6 ? (
               <>
                 WASD / Arrows · Fly
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
-                Shift / E · Barrel-Roll Boost
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
-                Space · Sky-Moo
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
-                Hover in Cloud · Cloud-mouflage
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Shift / E · Barrel-Roll
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Hold Space · Mega-Moo
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Tab / Z · Map Peek
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Esc · Pause
               </>
             ) : (
               <>
                 WASD / Arrows · Trot
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
                 Shift / E · Headbutt
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
-                Space · Moo &amp; Flick
-                <span aria-hidden="true" className="mx-2 opacity-65">
-                  ·
-                </span>
-                Stand still in cover · Cowmouflage
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Hold Space · Mega-Moo
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Tab / Z · Map Peek
+                <span aria-hidden="true" className="mx-2 opacity-65">·</span>
+                Esc · Pause
               </>
             )}
           </p>

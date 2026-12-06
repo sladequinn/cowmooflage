@@ -25,6 +25,7 @@ import {
   createFarmerRig,
   createFeltTreeMesh,
   createFlatCapMesh,
+  createGoldenThistleMesh,
   createHarvestMoonArchMesh,
   createHayBaleMesh,
   createHeatherBushMesh,
@@ -92,8 +93,23 @@ export interface ProjectedCallout {
   y: number;
 }
 
+export interface EdgeMarker {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  angle: number;
+  onScreen: boolean;
+  kind: 'goal' | 'thistle';
+}
+
+export interface SyncFrameResult {
+  callouts: ProjectedCallout[];
+  edgeMarkers: EdgeMarker[];
+}
+
 export interface ThreeDioramaController {
-  syncFromWorld: (world: WorldState, dt: number) => ProjectedCallout[];
+  syncFromWorld: (world: WorldState, dt: number) => SyncFrameResult;
   render: () => void;
   resize: (width: number, height: number) => void;
   rebuildForWorld: (world: WorldState) => void;
@@ -515,6 +531,7 @@ export function createThreeDiorama(
   let skyBaronRig: SkyBaronBiplaneRig | null = null;
   let moonArchRig: { root: THREE.Group; beaconRing: THREE.Mesh } | null = null;
   let twilightStarsGroup: THREE.Group | null = null;
+  let goldenThistleMesh: THREE.Group | null = null;
   const skyRingRigs = new Map<string, SkyRingRig>();
   const skyBalloonMeshes = new Map<string, THREE.Group>();
   const lilyPads: { group: THREE.Group; phase: number; baseY: number }[] = [];
@@ -567,6 +584,10 @@ export function createThreeDiorama(
     if (moonArchRig) {
       (moonArchRig.beaconRing.material as THREE.Material).dispose();
     }
+    if (goldenThistleMesh) {
+      const halo = goldenThistleMesh.getObjectByName('thistleHalo') as THREE.Mesh | undefined;
+      if (halo) (halo.material as THREE.Material).dispose();
+    }
     for (const r of skyRingRigs.values()) {
       r.innerGlowMat.dispose();
     }
@@ -594,6 +615,7 @@ export function createThreeDiorama(
     skyBaronRig = null;
     moonArchRig = null;
     twilightStarsGroup = null;
+    goldenThistleMesh = null;
     lochBoatGroup = null;
     skyCloudsGroup = null;
     keyMesh = null;
@@ -1523,6 +1545,16 @@ export function createThreeDiorama(
       levelGroup.add(finaleBeaconRing);
     }
 
+    // Shared Secret Golden Thistle Collectible (1 hidden per chapter!)
+    goldenThistleMesh = createGoldenThistleMesh(mats);
+    goldenThistleMesh.position.set(
+      toThreeX(world.goldenThistle.x),
+      toThreeY(world.goldenThistle.z),
+      toThreeZ(world.goldenThistle.y)
+    );
+    goldenThistleMesh.visible = !world.goldenThistle.collected;
+    levelGroup.add(goldenThistleMesh);
+
     // Attach tin & cap initially to Antagonist
     if (tinMesh) {
       farmerRig.heldTinSlot.add(tinMesh);
@@ -1687,7 +1719,7 @@ export function createThreeDiorama(
   renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
 
   // ── Frame Sync: WorldState → 3D Rigs, Props, & 12fps Stop-Motion ──────────
-  const syncFromWorld = (world: WorldState, dt: number): ProjectedCallout[] => {
+  const syncFromWorld = (world: WorldState, dt: number): SyncFrameResult => {
     if (currentLevelBuilt !== world.level) {
       buildLevelEnvironment(world);
       snapCameraToWorld(world);
@@ -1718,6 +1750,7 @@ export function createThreeDiorama(
     const charging = cow.chargeTimer > 0;
     const mooRatio = Math.min(1, cow.mooTimer / 0.56);
     const mooPulse = cow.mooTimer > 0 ? Math.sin(mooRatio * Math.PI) : 0;
+    const inhale = cow.mooCharge;
 
     let bodyY = 0;
     let sx = 1;
@@ -1749,6 +1782,14 @@ export function createThreeDiorama(
       bodyY = Math.sin(qt * 2.6) * 0.025;
     }
 
+    // Mega-Moo Inhale Puff Pose!
+    if (inhale > 0.04) {
+      sx *= 1 + inhale * 0.18;
+      sy *= 1 + inhale * 0.16;
+      sz *= 1 + inhale * 0.22;
+      bodyY += inhale * 0.1;
+    }
+
     angusRig.bodyPivot.position.y = bodyY;
     angusRig.bodyPivot.scale.set(sx, sy, sz);
     angusRig.bodyPivot.rotation.z = airborne
@@ -1761,7 +1802,7 @@ export function createThreeDiorama(
         ? Math.sin(t * 4.2) * 0.07
         : charging
           ? -0.14
-          : mooPulse * 0.08;
+          : mooPulse * 0.08 + inhale * 0.22;
     angusRig.bodyPivot.rotation.x =
       world.level === 6 || inMoonLeap
         ? (cow.bankAngle ?? 0) + (cow.barrelRoll ?? 0)
@@ -1933,16 +1974,46 @@ export function createThreeDiorama(
       const coneLenScale = (world.level === 6 ? 1.12 : 1.0) * (world.hardMode ? 1.3 : 1.0);
       const coneWidthScale = world.hardMode ? 1.42 : 1.0;
       sightCone.scale.set(coneLenScale, 1, coneWidthScale);
+      const suspicious = farmer.suspicion > 0.04;
       sightMat.color.set(
         farmer.mode === 'SHOO'
           ? '#e84c38'
-          : world.hardMode
-            ? '#ffb870'
-            : world.level === 6
-              ? '#ffe999'
-              : '#fff5da'
+          : suspicious
+            ? '#f6b23a'
+            : world.hardMode
+              ? '#ffb870'
+              : world.level === 6
+                ? '#ffe999'
+                : '#fff5da'
       );
-      sightMat.opacity = farmer.mode === 'SHOO' ? 0.28 : world.level === 6 ? 0.2 : 0.14;
+      sightMat.opacity =
+        farmer.mode === 'SHOO'
+          ? 0.28
+          : suspicious
+            ? 0.24 + farmer.suspicion * 0.1
+            : world.level === 6
+              ? 0.2
+              : 0.14;
+    }
+
+    // Animate Hidden Secret Golden Thistle collectible!
+    if (goldenThistleMesh) {
+      const gt = world.goldenThistle;
+      goldenThistleMesh.visible = !gt.collected;
+      if (!gt.collected) {
+        const baseY = toThreeY(gt.z);
+        goldenThistleMesh.position.set(
+          toThreeX(gt.x),
+          baseY + Math.sin(t * 2.8 + gt.bobPhase) * 0.16,
+          toThreeZ(gt.y)
+        );
+        goldenThistleMesh.rotation.y = t * 1.15 + gt.bobPhase;
+        const halo = goldenThistleMesh.getObjectByName('thistleHalo') as THREE.Mesh | undefined;
+        if (halo) {
+          const hs = 1 + Math.sin(t * 4.2) * 0.14;
+          halo.scale.setScalar(hs);
+        }
+      }
     }
 
     // 2b. Animate Level 2 Villagers at 12fps Stop-Motion Cadence!
@@ -2555,6 +2626,19 @@ export function createThreeDiorama(
         camTarget.z + offZ * 1.05
       );
       camera.lookAt(camTarget);
+    } else if (world.peekOverview) {
+      // Tabletop Diorama Overview Peek: smoothly pulls back like leaning over a miniature craft table!
+      camDesiredTarget.set(0, world.level === 6 ? 1.8 : 0.6, 0.2);
+      camTarget.x = THREE.MathUtils.damp(camTarget.x, camDesiredTarget.x, 5.2, dt);
+      camTarget.y = THREE.MathUtils.damp(camTarget.y, camDesiredTarget.y, 5.2, dt);
+      camTarget.z = THREE.MathUtils.damp(camTarget.z, camDesiredTarget.z, 5.2, dt);
+
+      const overH = camera.aspect < 1.0 ? 37.5 : 29.5;
+      const overZ = camera.aspect < 1.0 ? 25.5 : 20.5;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, camTarget.x, 5.2, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, overH, 5.2, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, overZ, 5.2, dt);
+      camera.lookAt(camTarget);
     } else {
       const lookAheadX = cow.vx * WORLD_SCALE * (world.level === 6 ? 0.36 : 0.3);
       const lookAheadZ = cow.vy * WORLD_SCALE * (world.level === 6 ? 0.3 : 0.24);
@@ -2573,11 +2657,12 @@ export function createThreeDiorama(
 
       const flyPullY = world.level === 6 ? 1.7 : 0;
       const flyPullZ = world.level === 6 ? 1.6 : 0;
-      camera.position.set(
-        camTarget.x + shakeX,
-        camTarget.y + offY + flyPullY + shakeY,
-        camTarget.z + offZ + flyPullZ
-      );
+      const desiredCamX = camTarget.x + shakeX;
+      const desiredCamY = camTarget.y + offY + flyPullY + shakeY;
+      const desiredCamZ = camTarget.z + offZ + flyPullZ;
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, desiredCamX, 7.5, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, desiredCamY, 7.5, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, desiredCamZ, 7.5, dt);
       camera.lookAt(camTarget.x + shakeX * 0.4, camTarget.y, camTarget.z);
     }
 
@@ -2619,14 +2704,22 @@ export function createThreeDiorama(
         cowX,
         2.55 + cowFlightY,
         cowZ,
-        world.cowSkin === 'starlight' ? 'STARLIGHT MOOO!!' : 'MOOO!!',
-        world.cowSkin === 'starlight' ? 'gold' : 'cream'
+        world.cowSkin === 'starlight'
+          ? 'STARLIGHT MOOO!!'
+          : world.cowSkin === 'golden'
+            ? 'GOLDEN MOOO!!'
+            : 'MOOO!!',
+        world.cowSkin === 'starlight' || world.cowSkin === 'golden' ? 'gold' : 'cream'
       );
     }
 
     if (world.started) {
-      // Angus status / Moo bubble
-      if (cow.mooTimer > 0.22) {
+      // Angus status / Moo / Mega-Moo / Inhale bubble
+      if (cow.megaMooTimer > 0.15) {
+        pushProjected('cow', cowX, 2.75 + cowFlightY, cowZ, 'MEGA-MOOO!!', 'gold');
+      } else if (cow.mooCharge > 0.25) {
+        pushProjected('cow', cowX, 2.48 + cowFlightY, cowZ, 'Mmmm...', 'gold');
+      } else if (cow.mooTimer > 0.22) {
         const mooText =
           cow.disguise === 'nessie'
             ? 'ROAR-MOOO!!'
@@ -2665,7 +2758,18 @@ export function createThreeDiorama(
                   : 'Farmer';
 
       const antagonistY = (world.level === 6 ? 4.4 : 2.85) + toThreeY(farmer.jumpZ);
-      if (farmer.calloutText && farmer.calloutTimer > 0) {
+      if (farmer.suspicion > 0.06 && farmer.mode === 'PATROL') {
+        pushProjected(
+          'farmer-suspicion',
+          fX,
+          antagonistY + 0.15,
+          fZ,
+          farmer.suspicion > 0.62 ? '??' : '?',
+          'gold',
+          undefined,
+          true
+        );
+      } else if (farmer.calloutText && farmer.calloutTimer > 0) {
         const alertStyle =
           farmer.annoyedTimer > 0 ||
           farmer.mode === 'STARTLED' ||
@@ -2817,7 +2921,171 @@ export function createThreeDiorama(
       }
     }
 
-    return callouts;
+    // 14. Smart Off-Screen Edge Compass Pointers & Tabletop Map Peek Pins!
+    const edgeMarkers: EdgeMarker[] = [];
+    if (world.started && !world.victory) {
+      const pushEdgeTarget = (
+        id: string,
+        label: string,
+        wx: number,
+        wy: number,
+        wz: number,
+        kind: 'goal' | 'thistle' = 'goal',
+        alwaysInPeek = true
+      ) => {
+        PROJ_VEC.set(wx, wy, wz).project(camera);
+        let sx = (PROJ_VEC.x * 0.5 + 0.5) * viewW;
+        let sy = (-PROJ_VEC.y * 0.5 + 0.5) * viewH;
+        const behind = PROJ_VEC.z > 1;
+        if (behind) {
+          sx = viewW - sx;
+          sy = viewH - sy;
+        }
+        const marginX = 56;
+        const marginTop = 76;
+        const marginBottom = 88;
+        const onScreen =
+          !behind &&
+          sx >= marginX &&
+          sx <= viewW - marginX &&
+          sy >= marginTop &&
+          sy <= viewH - marginBottom;
+
+        if (onScreen && !(world.peekOverview && alwaysInPeek)) return;
+
+        if (onScreen) {
+          edgeMarkers.push({ id, label, x: sx, y: sy, angle: 0, onScreen: true, kind });
+          return;
+        }
+
+        const cx = viewW * 0.5;
+        const cy = viewH * 0.5;
+        const dx = sx - cx;
+        const dy = sy - cy;
+        const angle = Math.atan2(dy, dx);
+        const halfW = Math.max(40, cx - marginX);
+        const halfHTop = Math.max(40, cy - marginTop);
+        const halfHBot = Math.max(40, viewH - marginBottom - cy);
+        const cosA = Math.cos(angle);
+        const sinA = Math.sin(angle);
+        const tx = Math.abs(cosA) > 0.001 ? halfW / Math.abs(cosA) : 1e6;
+        const ty =
+          Math.abs(sinA) > 0.001 ? (sinA < 0 ? halfHTop : halfHBot) / Math.abs(sinA) : 1e6;
+        const tEdge = Math.min(tx, ty);
+        edgeMarkers.push({
+          id,
+          label,
+          x: cx + cosA * tEdge,
+          y: cy + sinA * tEdge,
+          angle,
+          onScreen: false,
+          kind,
+        });
+      };
+
+      const peek = world.peekOverview;
+
+      if (world.level === 1) {
+        if (peek && !world.todos.pullSweater) {
+          const clX = (world.clothesline.leftX + world.clothesline.rightX) * 0.5;
+          pushEdgeTarget('l1-line', 'Clothesline', toThreeX(clX), 1.8, toThreeZ(world.clothesline.y));
+        }
+        if (peek && world.todos.turnipsInPond < 3) {
+          pushEdgeTarget('l1-pond', 'Pond', toThreeX(world.pond.x), 0.6, toThreeZ(world.pond.y));
+        }
+        if (world.todos.finaleUnlocked && !world.todos.wearDisguise) {
+          const clX = (world.clothesline.leftX + world.clothesline.rightX) * 0.5;
+          pushEdgeTarget('l1-bonnet', 'Bonnet', toThreeX(clX), 1.8, toThreeZ(world.clothesline.y));
+        } else if (world.todos.wearDisguise && !world.todos.getGateKey) {
+          pushEdgeTarget(
+            'l1-porch',
+            'Porch Key',
+            toThreeX(world.cottage.x + world.cottage.w * 0.5),
+            1.6,
+            toThreeZ(world.cottage.porchY + 25)
+          );
+        } else if (world.todos.getGateKey && !world.todos.unlockGate) {
+          pushEdgeTarget('l1-gate', 'East Gate', toThreeX(world.gate.x), 2.0, toThreeZ(world.gate.y));
+        }
+      } else if (world.level === 2) {
+        if (peek && !world.todos.crashBandstand) {
+          pushEdgeTarget('l2-band', 'Bandstand', toThreeX(world.bandstand.x), 2.1, toThreeZ(world.bandstand.y));
+        }
+        if (!world.todos.pumpkinOnTable) {
+          const gp = world.veggies.find((v) => v.giant);
+          if (gp) {
+            pushEdgeTarget('l2-pump', 'Giant Pumpkin', toThreeX(gp.x), 1.4, toThreeZ(gp.y));
+          }
+          if (peek) {
+            pushEdgeTarget('l2-carp', 'Judge Carpet', toThreeX(world.gadget.finaleX), 1.1, toThreeZ(world.gadget.finaleY));
+          }
+        }
+      } else if (world.level === 3) {
+        if (peek && !world.todos.toppleCaber) {
+          pushEdgeTarget('l3-caber', 'Caber Toss', toThreeX(world.gadget.x), 1.8, toThreeZ(world.gadget.y));
+        }
+        if (!world.gadget.costumeTaken) {
+          pushEdgeTarget('l3-nessie', 'Nessie Kiosk', toThreeX(world.gadget.costumeX), 1.8, toThreeZ(world.gadget.costumeY));
+        } else if (world.todos.finaleUnlocked && !world.todos.nessieHoax) {
+          pushEdgeTarget('l3-pier', 'Pier Tip Finale', toThreeX(world.gadget.finaleX), 1.8, toThreeZ(world.gadget.finaleY));
+        }
+      } else if (world.level === 4) {
+        if (peek && !world.todos.ringGong) {
+          pushEdgeTarget('l4-gong', 'Dinner Gong', toThreeX(world.gadget.x), 1.8, toThreeZ(world.gadget.y));
+        }
+        if (world.todos.finaleUnlocked && !world.gadget.costumeTaken) {
+          pushEdgeTarget('l4-crown', 'Royal Crown', toThreeX(world.gadget.costumeX), 1.8, toThreeZ(world.gadget.costumeY));
+        } else if (world.gadget.costumeTaken && !world.todos.royalMoo) {
+          pushEdgeTarget('l4-throne', 'Velvet Throne', toThreeX(world.gadget.finaleX), 1.8, toThreeZ(world.gadget.finaleY));
+        }
+      } else if (world.level === 5) {
+        if (peek && !world.todos.blastFoghorn) {
+          pushEdgeTarget('l5-horn', 'Foghorn', toThreeX(world.gadget.x), 1.8, toThreeZ(world.gadget.y));
+        }
+        if (peek && (world.todos.sandbagsDropped < 3 || !world.todos.launchMegaShortbread)) {
+          pushEdgeTarget('l5-hatch', 'Sky Hatch', toThreeX(world.pond.x), 0.9, toThreeZ(world.pond.y));
+        }
+        if (world.todos.finaleUnlocked && !world.gadget.costumeTaken) {
+          pushEdgeTarget('l5-trunk', 'Aviator Trunk', toThreeX(world.gadget.costumeX), 1.8, toThreeZ(world.gadget.costumeY));
+        } else if (world.gadget.costumeTaken && !world.todos.skyFinale) {
+          pushEdgeTarget('l5-ramp', 'Launch Ramp', toThreeX(world.gadget.finaleX), 1.8, toThreeZ(world.gadget.finaleY));
+        }
+      } else if (world.level === 6) {
+        const remainingRings = world.skyRings.filter((r) => !r.passed);
+        if (remainingRings.length > 0 && (peek || remainingRings.length <= 2)) {
+          for (const r of remainingRings) {
+            pushEdgeTarget(`l6-${r.id}`, 'Sky Ring', toThreeX(r.x), 2.4, toThreeZ(r.y));
+          }
+        }
+        const remainingBalloons = world.skyBalloons.filter((b) => !b.bumped);
+        if (remainingBalloons.length > 0 && (peek || remainingBalloons.length === 1)) {
+          for (const b of remainingBalloons) {
+            pushEdgeTarget(`l6-${b.id}`, 'Balloon', toThreeX(b.x), 2.6, toThreeZ(b.y));
+          }
+        }
+        if (!world.todos.ringSkyBell && (peek || remainingRings.length === 0)) {
+          pushEdgeTarget('l6-bell', 'Sky-Bell', toThreeX(world.gadget.x), 3.6, toThreeZ(world.gadget.y));
+        }
+        if (world.todos.finaleUnlocked && !world.todos.moonLeapFinale) {
+          pushEdgeTarget('l6-moon', 'Harvest Moon!', toThreeX(world.gadget.finaleX), 3.8, toThreeZ(world.gadget.finaleY));
+        }
+      }
+
+      // Show subtle Golden Thistle pin ONLY during Tabletop Map Peek!
+      if (peek && !world.goldenThistle.collected) {
+        pushEdgeTarget(
+          'secret-thistle',
+          'Golden Thistle',
+          toThreeX(world.goldenThistle.x),
+          toThreeY(world.goldenThistle.z) + 1.2,
+          toThreeZ(world.goldenThistle.y),
+          'thistle',
+          true
+        );
+      }
+    }
+
+    return { callouts, edgeMarkers };
   };
 
   const render = () => {

@@ -754,17 +754,26 @@ export function createAngusRig(mats: FeltMaterialLibrary): AngusRig {
     if (appliedSkin === skin) return;
     appliedSkin = skin;
     const isStar = skin === 'starlight';
-    const primaryMat = isStar ? mats.starlightWool : mats.gingerWool;
-    const darkMat = isStar ? mats.starlightWoolDark : mats.gingerWoolDark;
-    const hornMat = isStar ? mats.starlightHorn : mats.hornCream;
-    const hoofMat = isStar ? mats.starlightHorn : mats.hoofDark;
+    const isGold = skin === 'golden';
+    const primaryMat = isStar
+      ? mats.starlightWool
+      : isGold
+        ? mats.goldenFleece
+        : mats.gingerWool;
+    const darkMat = isStar
+      ? mats.starlightWoolDark
+      : isGold
+        ? mats.goldenFleeceDark
+        : mats.gingerWoolDark;
+    const hornMat = isStar || isGold ? mats.starlightHorn : mats.hornCream;
+    const hoofMat = isStar || isGold ? mats.starlightHorn : mats.hoofDark;
 
     for (const m of woolPrimaryMeshes) m.material = primaryMat;
     for (const m of woolDarkMeshes) m.material = darkMat;
     for (const m of hornMeshes) m.material = hornMat;
     for (const m of hoofMeshes) m.material = hoofMat;
-    collar.material = isStar ? mats.royalVelvet : mats.redTartan;
-    starlightCharm.visible = isStar;
+    collar.material = isStar ? mats.royalVelvet : isGold ? mats.greenTartan : mats.redTartan;
+    starlightCharm.visible = isStar || isGold;
   };
 
   return {
@@ -2545,3 +2554,58 @@ export function createHarvestMoonArchMesh(mats: FeltMaterialLibrary): {
   enableShadows(root, false, false);
   return { root, beaconRing };
 }
+
+/** Secret Collectible: Needle-felted Scottish Golden Thistle with purple bloom tuft & spinning aura ring */
+export function createGoldenThistleMesh(mats: FeltMaterialLibrary): THREE.Group {
+  const root = new THREE.Group();
+
+  // Golden Stem & Spiky Felt Leaves
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.72, 8), mats.starlightHorn);
+  stem.position.y = 0.42;
+  root.add(stem);
+
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + 0.4;
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 5), mats.starlightHorn);
+    leaf.position.set(Math.cos(a) * 0.2, 0.34, Math.sin(a) * 0.2);
+    leaf.rotation.z = -Math.cos(a) * 0.95;
+    leaf.rotation.x = Math.sin(a) * 0.95;
+    root.add(leaf);
+  }
+
+  // Sculpted Golden Calyx Cup
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), mats.starlightHorn);
+  bulb.position.y = 0.82;
+  bulb.scale.set(1.0, 1.15, 1.0);
+  root.add(bulb);
+
+  // Fluffy Royal-Purple Scottish Thistle Plume!
+  const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.42, 10), mats.thistlePurple);
+  tuft.position.y = 1.16;
+  tuft.rotation.x = Math.PI;
+  root.add(tuft);
+  const tuftCrown = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), mats.thistlePurple);
+  tuftCrown.position.y = 1.24;
+  tuftCrown.scale.set(1.05, 0.72, 1.05);
+  root.add(tuftCrown);
+
+  // Soft Glowing Ground Halo
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.78, 22),
+    new THREE.MeshBasicMaterial({
+      color: '#ffe27a',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    })
+  );
+  halo.rotation.x = -Math.PI * 0.5;
+  halo.position.y = 0.08;
+  halo.name = 'thistleHalo';
+  root.add(halo);
+
+  enableShadows(root, true, false);
+  return root;
+}
+

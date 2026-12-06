@@ -1,4 +1,10 @@
-import { Flame, Lock, Music, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Award, Crown, Flame, Lock, Music, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import {
+  countFoundThistles,
+  getBestChapterRosette,
+  getRosetteForTime,
+} from '../game/gameProgress';
+import type { ProgressMap, RosetteTier } from '../game/gameProgress';
 import type { CowSkin, LevelId } from '../game/types';
 
 export interface ChapterDescriptor {
@@ -82,7 +88,12 @@ export const CHAPTERS: ChapterDescriptor[] = [
   },
 ];
 
-function HighlandCrestSvg({ starlight }: { starlight: boolean }) {
+function HighlandCrestSvg({ skin }: { skin: CowSkin }) {
+  const hornStroke = skin === 'starlight' || skin === 'golden' ? '#ffe07d' : '#f3e5c7';
+  const headFill = skin === 'starlight' ? '#263161' : skin === 'golden' ? '#d49d27' : '#b85b24';
+  const fringeFill = skin === 'starlight' ? '#374682' : skin === 'golden' ? '#f0c248' : '#d27337';
+  const snoutFill = skin === 'starlight' ? '#d5c8aa' : skin === 'golden' ? '#f4de9e' : '#e8caa4';
+
   return (
     <svg
       viewBox="0 0 64 52"
@@ -93,50 +104,72 @@ function HighlandCrestSvg({ starlight }: { starlight: boolean }) {
       <path
         d="M17 25 C6 22, 3 12, 8 4 C10 11, 15 15, 22 17"
         fill="none"
-        stroke={starlight ? '#ffe07d' : '#f3e5c7'}
+        stroke={hornStroke}
         strokeWidth="4.4"
         strokeLinecap="round"
       />
       <path
         d="M47 25 C58 22, 61 12, 56 4 C54 11, 49 15, 42 17"
         fill="none"
-        stroke={starlight ? '#ffe07d' : '#f3e5c7'}
+        stroke={hornStroke}
         strokeWidth="4.4"
         strokeLinecap="round"
       />
       {/* Shaggy Head Silhouette */}
       <path
         d="M18 20 C18 13, 46 13, 46 20 L48 33 C48 41, 41 46, 32 46 C23 46, 16 41, 16 33 Z"
-        fill={starlight ? '#263161' : '#b85b24'}
+        fill={headFill}
         stroke="#f4ebd8"
         strokeWidth="1.8"
       />
       {/* Fluffy Fringe Bangs */}
       <path
         d="M18 22 C23 28, 28 28, 32 23 C36 28, 41 28, 46 22 C44 16, 20 16, 18 22 Z"
-        fill={starlight ? '#374682' : '#d27337'}
+        fill={fringeFill}
       />
       {/* Snout */}
-      <ellipse
-        cx="32"
-        cy="37.5"
-        rx="10.5"
-        ry="6.5"
-        fill={starlight ? '#d5c8aa' : '#e8caa4'}
-      />
+      <ellipse cx="32" cy="37.5" rx="10.5" ry="6.5" fill={snoutFill} />
       <circle cx="28" cy="37" r="1.5" fill="#3a2415" />
       <circle cx="36" cy="37" r="1.5" fill="#3a2415" />
-      {/* Crescent Starlight Charm or Golden Bell */}
-      {starlight ? (
+      {/* Crescent Starlight Charm, Emerald Tartan Clasp, or Golden Bell */}
+      {skin === 'starlight' ? (
         <path
           d="M34 9.5 A4.5 4.5 0 1 0 34 16.5 A3.3 3.3 0 1 1 34 9.5 Z"
           fill="#ffe07d"
+        />
+      ) : skin === 'golden' ? (
+        <polygon
+          points="32,7 34.2,11.5 39,12.2 35.5,15.4 36.4,20 32,17.7 27.6,20 28.5,15.4 25,12.2 29.8,11.5"
+          fill="#ffe878"
+          stroke="#7b4e0d"
+          strokeWidth="1"
         />
       ) : (
         <circle cx="32" cy="48.5" r="2.6" fill="#f2cf78" stroke="#6a3e19" strokeWidth="1" />
       )}
     </svg>
   );
+}
+
+function RosetteRibbonSvg({ tier, className = 'w-4 h-4' }: { tier: RosetteTier; className?: string }) {
+  if (tier === 'none') return null;
+  const fill = tier === 'gold' ? '#e6b235' : tier === 'silver' ? '#cfd6de' : '#c67a45';
+  const stroke = tier === 'gold' ? '#7a4d0c' : tier === 'silver' ? '#566270' : '#693616';
+  const ribbon = tier === 'gold' ? '#b6342c' : tier === 'silver' ? '#2e5d82' : '#2d6342';
+  return (
+    <svg viewBox="0 0 20 24" className={`${className} shrink-0`} aria-hidden="true">
+      <path d="M7 14 L5.5 22.5 L9 20.5 L10 22.5 L11 20.5 L14.5 22.5 L13 14 Z" fill={ribbon} />
+      <circle cx="10" cy="9" r="6.8" fill={fill} stroke={stroke} strokeWidth="1.5" />
+      <circle cx="10" cy="9" r="3.4" fill="none" stroke="#fff8e3" strokeWidth="1" strokeDasharray="1.8 1.2" />
+    </svg>
+  );
+}
+
+function formatRosetteLabel(tier: RosetteTier): string {
+  if (tier === 'gold') return 'Gold Rosette';
+  if (tier === 'silver') return 'Silver Rosette';
+  if (tier === 'bronze') return 'Bronze Rosette';
+  return '';
 }
 
 function ChapterEmblemSvg({ level }: { level: LevelId }) {
@@ -205,6 +238,8 @@ interface MainMenuProps {
   maxUnlockedLevel: LevelId;
   cowSkin: CowSkin;
   skinUnlocked: boolean;
+  goldenUnlocked: boolean;
+  progress: ProgressMap;
   hardMode: boolean;
   hardUnlocked: boolean;
   musicOn: boolean;
@@ -224,6 +259,8 @@ export function MainMenu({
   maxUnlockedLevel,
   cowSkin,
   skinUnlocked,
+  goldenUnlocked,
+  progress,
   hardMode,
   hardUnlocked,
   musicOn,
@@ -240,6 +277,10 @@ export function MainMenu({
   const activeChapter = CHAPTERS.find((c) => c.id === selectedLevel) ?? CHAPTERS[0];
   const nextLocked = CHAPTERS.find((c) => c.id === maxUnlockedLevel + 1) ?? null;
   const useStarlightStyle = cowSkin === 'starlight' || selectedLevel === 6;
+  const activeRecord = progress[activeChapter.id];
+  const activeModeBest = hardMode ? activeRecord.bestTimeHard : activeRecord.bestTimeNormal;
+  const activeRosette = getRosetteForTime(activeChapter.id, activeModeBest);
+  const foundThistlesCount = countFoundThistles(progress);
 
   return (
     <div className="fixed inset-0 z-[25] pointer-events-none flex flex-col justify-between overflow-hidden">
@@ -265,7 +306,7 @@ export function MainMenu({
       <div className="relative z-10 flex items-start justify-between gap-4 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-7 sm:pt-6">
         <div className="pointer-events-auto max-w-md">
           <div className="flex items-center gap-3">
-            <HighlandCrestSvg starlight={cowSkin === 'starlight'} />
+            <HighlandCrestSvg skin={cowSkin} />
             <div className="min-w-0">
               <h1 className="font-storybook font-bold text-[clamp(2rem,4.4vw,3.55rem)] leading-[0.94] tracking-tight text-[#fff8ea] drop-shadow-[0_4px_14px_rgba(22,12,6,0.75)]">
                 COWMOOFLAGE
@@ -342,6 +383,34 @@ export function MainMenu({
             {activeChapter.blurb}
           </p>
 
+          {/* Quiet Unboxed Chapter Record Line (Best Time · Rosette · Stealth · Thistle) */}
+          {(activeModeBest !== null || activeRecord.neverSpotted || activeRecord.thistleFound) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] font-semibold text-[#6b4c30] tabular-nums">
+              {activeModeBest !== null && (
+                <span className="inline-flex items-center gap-1 text-[#3b2515] font-bold">
+                  <RosetteRibbonSvg tier={activeRosette} className="w-3.5 h-4" />
+                  <span>
+                    Best {activeModeBest.toFixed(1)}s · {formatRosetteLabel(activeRosette)}
+                  </span>
+                </span>
+              )}
+              {activeRecord.neverSpotted && (
+                <span className="inline-flex items-center gap-1 text-[#2e6338] font-bold">
+                  {activeModeBest !== null && <span aria-hidden="true" className="text-[#8a6a4a]">·</span>}
+                  <span>Never Spotted</span>
+                </span>
+              )}
+              {activeRecord.thistleFound && (
+                <span className="inline-flex items-center gap-1 text-[#783794] font-bold">
+                  {(activeModeBest !== null || activeRecord.neverSpotted) && (
+                    <span aria-hidden="true" className="text-[#8a6a4a]">·</span>
+                  )}
+                  <span>Golden Thistle Found</span>
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Primary Play Action + Interactive Preview Moo */}
           <div className="mt-4 flex items-center gap-2">
             <button
@@ -370,17 +439,20 @@ export function MainMenu({
             </button>
           </div>
 
-          {/* Hairline-Divided Wardrobe & Challenge Controls */}
-          <div className="mt-4 pt-3.5 border-t border-dashed border-[#856242]/35 grid grid-cols-2 gap-3">
+          {/* Hairline-Divided 3-Coat Wardrobe & Challenge Controls */}
+          <div className="mt-4 pt-3.5 border-t border-dashed border-[#856242]/35 space-y-3">
             <div>
-              <span className="block text-[11px] font-semibold text-[#75573c] mb-1.5">
-                Angus Coat
-              </span>
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#e2d3b7]/85">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[11px] font-semibold text-[#75573c]">Angus Coat</span>
+                <span className="text-[11px] font-semibold text-[#783794] tabular-nums">
+                  {foundThistlesCount}/6 Golden Thistles
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#e2d3b7]/85">
                 <button
                   type="button"
                   onClick={() => onSelectSkin('classic')}
-                  className={`flex-1 min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+                  className={`min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap transition-colors ${
                     cowSkin === 'classic'
                       ? 'bg-[#fbf4e5] text-[#3b2515] shadow-sm'
                       : 'text-[#6a4f37] hover:text-[#3b2515]'
@@ -397,7 +469,7 @@ export function MainMenu({
                       ? 'Starlight Moon-Cow Coat'
                       : 'Complete Chapter 6 to unlock Starlight Coat'
                   }
-                  className={`flex-1 min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
+                  className={`min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
                     !skinUnlocked
                       ? 'text-[#8f775f] opacity-65 cursor-not-allowed'
                       : cowSkin === 'starlight'
@@ -412,18 +484,40 @@ export function MainMenu({
                   )}
                   <span>Starlight</span>
                 </button>
+                <button
+                  type="button"
+                  disabled={!goldenUnlocked}
+                  onClick={() => onSelectSkin('golden')}
+                  title={
+                    goldenUnlocked
+                      ? 'Golden Fleece Coat'
+                      : 'Find all 6 hidden Golden Thistles to unlock'
+                  }
+                  className={`min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
+                    !goldenUnlocked
+                      ? 'text-[#8f775f] opacity-65 cursor-not-allowed'
+                      : cowSkin === 'golden'
+                        ? 'bg-[#b57c16] text-[#fff8dc] shadow-sm'
+                        : 'text-[#6a4f37] hover:text-[#3b2515]'
+                  }`}
+                >
+                  {goldenUnlocked ? (
+                    <Crown className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Golden</span>
+                </button>
               </div>
             </div>
 
-            <div>
-              <span className="block text-[11px] font-semibold text-[#75573c] mb-1.5">
-                Challenge
-              </span>
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#e2d3b7]/85">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] font-semibold text-[#75573c] shrink-0">Challenge</span>
+              <div className="flex-1 max-w-[220px] flex items-center gap-1 p-1 rounded-lg bg-[#e2d3b7]/85">
                 <button
                   type="button"
                   onClick={() => onSelectHardMode(false)}
-                  className={`flex-1 min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap transition-colors ${
+                  className={`flex-1 min-h-[32px] rounded-md px-2 text-xs font-bold whitespace-nowrap transition-colors ${
                     !hardMode
                       ? 'bg-[#fbf4e5] text-[#3b2515] shadow-sm'
                       : 'text-[#6a4f37] hover:text-[#3b2515]'
@@ -437,10 +531,10 @@ export function MainMenu({
                   onClick={() => onSelectHardMode(true)}
                   title={
                     hardUnlocked
-                      ? 'Hard Mode: Faster patrols & wider vision cones'
+                      ? 'Hard Mode: Snappier patrols, wider cones & cloud-sweeping Baron'
                       : 'Complete Chapter 6 to unlock Hard Mode'
                   }
-                  className={`flex-1 min-h-[34px] rounded-md px-2 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
+                  className={`flex-1 min-h-[32px] rounded-md px-2 text-xs font-bold whitespace-nowrap flex items-center justify-center gap-1 transition-colors ${
                     !hardUnlocked
                       ? 'text-[#8f775f] opacity-65 cursor-not-allowed'
                       : hardMode
@@ -465,11 +559,16 @@ export function MainMenu({
             </p>
           ) : !skinUnlocked ? (
             <p className="mt-2.5 text-[11.5px] font-medium text-[#75573c]">
-              Beat Chapter 6 to unlock Starlight Coat &amp; Hard Mode.
+              Beat Chapter 6 for Starlight Coat &amp; Hard Mode · Find 6 Thistles for Golden Fleece.
+            </p>
+          ) : !goldenUnlocked ? (
+            <p className="mt-2.5 text-[11.5px] font-medium text-[#6c4f36]">
+              Find all 6 hidden Golden Thistles ({foundThistlesCount}/6) to unlock Golden Fleece.
             </p>
           ) : (
-            <p className="mt-2.5 text-[11.5px] font-medium text-[#6c4f36]">
-              All 6 chapters, Starlight Coat, and Hard Mode unlocked.
+            <p className="mt-2.5 text-[11.5px] font-medium text-[#6c4f36] inline-flex items-center gap-1">
+              <Award className="w-3.5 h-3.5 text-[#b57c16] shrink-0" aria-hidden="true" />
+              <span>All chapters, coats, and Golden Thistles collected!</span>
             </p>
           )}
         </section>
@@ -492,6 +591,9 @@ export function MainMenu({
               {CHAPTERS.map((chap) => {
                 const unlocked = chap.id <= maxUnlockedLevel;
                 const active = chap.id === selectedLevel;
+                const rec = progress[chap.id];
+                const rosette = getBestChapterRosette(chap.id, rec);
+                const bestSec = hardMode ? rec.bestTimeHard : rec.bestTimeNormal;
                 return (
                   <button
                     key={chap.id}
@@ -532,19 +634,42 @@ export function MainMenu({
                       {!unlocked ? (
                         <Lock className="w-3 h-3 shrink-0 opacity-80" aria-hidden="true" />
                       ) : (
-                        <span
-                          className={`hidden sm:inline text-[10.5px] font-medium truncate ${
-                            active ? 'text-[#7b5d42]' : 'text-[#cdbba0]'
-                          }`}
-                        >
-                          {chap.setting}
+                        <span className="inline-flex items-center gap-1 min-w-0">
+                          {rec.thistleFound && (
+                            <span
+                              title="Golden Thistle found"
+                              className="w-2 h-2 rounded-full bg-[#e6b235] ring-1 ring-[#783794] shrink-0"
+                            />
+                          )}
+                          {rosette !== 'none' ? (
+                            <RosetteRibbonSvg tier={rosette} className="w-3.5 h-4" />
+                          ) : (
+                            <span
+                              className={`hidden sm:inline text-[10.5px] font-medium truncate ${
+                                active ? 'text-[#7b5d42]' : 'text-[#cdbba0]'
+                              }`}
+                            >
+                              {chap.setting}
+                            </span>
+                          )}
                         </span>
                       )}
                     </div>
 
-                    <span className="mt-0.5 font-storybook font-bold text-xs sm:text-sm leading-tight truncate">
-                      {chap.shortName}
-                    </span>
+                    <div className="mt-0.5 flex items-baseline justify-between gap-1">
+                      <span className="font-storybook font-bold text-xs sm:text-sm leading-tight truncate">
+                        {chap.shortName}
+                      </span>
+                      {unlocked && bestSec !== null && (
+                        <span
+                          className={`hidden sm:inline text-[10px] font-semibold tabular-nums shrink-0 ${
+                            active ? 'text-[#7b5d42]' : 'text-[#e5d2b0]'
+                          }`}
+                        >
+                          {bestSec.toFixed(0)}s
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -555,8 +680,8 @@ export function MainMenu({
           <div className="mt-2.5 flex items-center justify-between gap-4 text-[11.5px] font-medium text-[#efe0c4]/90 drop-shadow-[0_1px_4px_rgba(18,10,5,0.9)]">
             <p className="truncate">
               {isTouchOrCompact
-                ? 'Stick · Move  ·  Bonk! · Charge  ·  Moo! · Startle'
-                : 'WASD / Arrows · Move  ·  Shift / E · Headbutt  ·  Space · Moo  ·  ←/→ · Preview Chapter'}
+                ? 'Stick · Move  ·  Bonk! · Charge  ·  Hold Moo! · Mega-Moo  ·  Map · Overview'
+                : 'WASD / Arrows · Move  ·  Shift / E · Headbutt  ·  Hold Space · Mega-Moo  ·  Tab · Map Peek'}
             </p>
             <p className="hidden md:block whitespace-nowrap shrink-0 text-[#f2cf78]/90">
               Click Angus to Moo

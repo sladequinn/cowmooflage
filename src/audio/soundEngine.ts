@@ -1105,6 +1105,100 @@ class SoundEngine {
       src.start(now, 0.05, 0.16);
     }
   }
+
+  /** Comical rising fiddle/banjo double-take pluck when an antagonist spots something suspicious ('?') */
+  public playSuspicionPluck(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(310, now);
+    osc.frequency.exponentialRampToValueAtTime(585, now + 0.13);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.19, now + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+
+  /** Booming hold-charged Highland Mega-Moo with warm resonant brass harmonic swell! */
+  public playMegaMoo(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const freqs = [96, 144, 192];
+    freqs.forEach((base, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(base * 0.92, now);
+      osc.frequency.linearRampToValueAtTime(base * 1.12, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.78, now + 0.78);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420 + idx * 240, now);
+      filter.frequency.linearRampToValueAtTime(920 + idx * 260, now + 0.18);
+      filter.frequency.exponentialRampToValueAtTime(280, now + 0.8);
+      filter.Q.setValueAtTime(3.2, now);
+
+      const g = ctx.createGain();
+      const peak = idx === 0 ? 0.26 : idx === 1 ? 0.16 : 0.11;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.06);
+      g.gain.setValueAtTime(peak * 0.85, now + 0.42);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
+
+      osc.connect(filter);
+      filter.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.86);
+    });
+  }
+
+  /** Sparkling 5-note Scottish Celtic harp flourish when collecting a hidden Golden Thistle */
+  public playThistleChime(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+    notes.forEach((f, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+
+      const overtone = ctx.createOscillator();
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(f * 2, t);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.17, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.045, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+      osc.connect(g);
+      overtone.connect(og);
+      og.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      overtone.start(t);
+      osc.stop(t + 0.5);
+      overtone.stop(t + 0.3);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();
