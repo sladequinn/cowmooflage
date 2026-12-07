@@ -32,7 +32,9 @@ const FINALE_TITLES: Record<TodoProgress['level'], string> = {
 };
 
 export function TodoCloth({ todos }: TodoClothProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
 
   const coreRows: TodoRow[] =
     todos.level === 1
@@ -267,52 +269,47 @@ export function TodoCloth({ todos }: TodoClothProps) {
   return (
     <aside
       aria-label="Angus's To-Do List"
-      className="felt-card felt-stitch-border relative rounded-xl text-[#3b2c1e] w-[238px] sm:w-[274px] transition-transform duration-150"
-      style={{ transform: 'rotate(-1deg)' }}
+      className={`felt-card felt-stitch-border relative rounded-xl text-[#3b2c1e] bg-[#f4ebd8]/92 transition-all duration-150 ${
+        collapsed ? 'w-auto' : 'w-[198px] sm:w-[224px]'
+      }`}
     >
-      {/* Tiny wooden tack pin at top center */}
-      <div
-        aria-hidden="true"
-        className="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#9b442c] border-2 border-[#f4ebd8] shadow-sm"
-      />
-
       <button
         type="button"
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
-        className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b442c] rounded-xl"
+        className="w-full min-h-[40px] px-2.5 py-1.5 flex items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b442c] rounded-xl"
       >
-        <div className="flex items-baseline gap-2 min-w-0">
-          <span className="font-storybook font-bold text-sm sm:text-base tracking-tight text-[#432d1c] whitespace-nowrap">
+        <div className="flex items-baseline gap-1.5 min-w-0">
+          <span className="font-storybook font-bold text-xs sm:text-sm tracking-tight text-[#432d1c] whitespace-nowrap">
             {LEVEL_TITLES[todos.level]}
           </span>
-          <span className="text-xs font-semibold text-[#7b5d42] tabular-nums whitespace-nowrap">
+          <span className="text-[11px] font-bold text-[#7b5d42] tabular-nums whitespace-nowrap">
             {doneCount}/{allRows.length}
           </span>
         </div>
         <span className="text-[#7b5d42] shrink-0" aria-hidden="true">
-          {collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          {collapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
         </span>
       </button>
 
       {!collapsed && (
-        <div className="px-3.5 pb-3 pt-1 border-t border-dashed border-[#856242]/30">
-          <ul className="space-y-1.5">
+        <div className="px-2.5 pb-2 pt-1 border-t border-dashed border-[#856242]/30">
+          <ul className="space-y-1">
             {coreRows.map((item) => (
               <li
                 key={item.id}
-                className="flex items-start gap-2 text-[11.5px] sm:text-[12.5px] leading-snug"
+                className="flex items-start gap-1.5 text-[11px] sm:text-[11.5px] leading-snug"
               >
                 <span
                   aria-hidden="true"
-                  className={`mt-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-[4px] border shrink-0 flex items-center justify-center transition-colors duration-150 ${
+                  className={`mt-0.5 w-3 h-3 rounded-[3px] border shrink-0 flex items-center justify-center transition-colors duration-150 ${
                     item.done
                       ? 'border-[#b6342c] bg-[#b6342c]/10 text-[#b6342c]'
                       : 'border-[#8a6a4b]/60 bg-white/40'
                   }`}
                 >
                   {item.done && (
-                    <svg viewBox="0 0 14 14" className="w-2.5 h-2.5 sm:w-3 sm:h-3" fill="none">
+                    <svg viewBox="0 0 14 14" className="w-2.5 h-2.5" fill="none">
                       <path
                         d="M2.5 7.4L5.6 10.4L11.5 3.6"
                         stroke="currentColor"
@@ -337,19 +334,19 @@ export function TodoCloth({ todos }: TodoClothProps) {
           </ul>
 
           {finaleRows.length > 0 && (
-            <div className="mt-2.5 pt-2 border-t border-dashed border-[#b67a2c]/45">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9d591c] mb-1.5">
+            <div className="mt-2 pt-1.5 border-t border-dashed border-[#b67a2c]/45">
+              <p className="text-[9.5px] font-extrabold uppercase tracking-wider text-[#9d591c] mb-1">
                 {FINALE_TITLES[todos.level]}
               </p>
-              <ul className="space-y-1.5">
+              <ul className="space-y-1">
                 {finaleRows.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-start gap-2 text-[11.5px] sm:text-[12.5px] leading-snug"
+                    className="flex items-start gap-1.5 text-[11px] sm:text-[11.5px] leading-snug"
                   >
                     <span
                       aria-hidden="true"
-                      className={`mt-0.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-[4px] border shrink-0 flex items-center justify-center transition-colors duration-150 ${
+                      className={`mt-0.5 w-3 h-3 rounded-[3px] border shrink-0 flex items-center justify-center transition-colors duration-150 ${
                         item.done
                           ? 'border-[#b6342c] bg-[#b6342c]/10 text-[#b6342c]'
                           : item.highlight
@@ -358,7 +355,7 @@ export function TodoCloth({ todos }: TodoClothProps) {
                       }`}
                     >
                       {item.done && (
-                        <svg viewBox="0 0 14 14" className="w-2.5 h-2.5 sm:w-3 sm:h-3" fill="none">
+                        <svg viewBox="0 0 14 14" className="w-2.5 h-2.5" fill="none">
                           <path
                             d="M2.5 7.4L5.6 10.4L11.5 3.6"
                             stroke="currentColor"

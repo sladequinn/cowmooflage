@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Award, Map as MapIcon, Music, Pause, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Award, Map as MapIcon, Pause, Sparkles } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import { EdgePointers } from './components/EdgePointers';
 import type { EdgePointersHandle } from './components/EdgePointers';
@@ -739,15 +739,6 @@ export default function App() {
     switchLevel(worldRef.current.level, false, true, false);
   }, [switchLevel]);
 
-  const handleCycleUnlockedLevel = useCallback(() => {
-    if (maxUnlockedLevel <= 1) return;
-    if (worldRef.current.started) {
-      persistCheckpoint(worldRef.current);
-    }
-    const next = (((worldRef.current.level % maxUnlockedLevel) + 1) as LevelId);
-    switchLevel(next, false, true, true);
-  }, [switchLevel, maxUnlockedLevel, persistCheckpoint]);
-
   // Auto-save checkpoint on page hide / tab switch / close, plus gentle 5s periodic heartbeat
   useEffect(() => {
     const flushSave = () => {
@@ -1061,82 +1052,37 @@ export default function App() {
         className="pointer-events-none fixed inset-0 z-10 bg-[radial-gradient(ellipse_at_24%_18%,rgba(255,244,210,0.16)_0%,rgba(255,244,210,0)_52%,rgba(46,30,18,0.28)_100%)]"
       />
 
-      {/* In-Game Top HUD Layer (z-20 — sits BELOW SpeechOverlay z-30!) */}
+      {/* Minimal In-Game Top HUD Layer (z-20 — sits BELOW SpeechOverlay z-30!) */}
       {started && (
-        <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
+        <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-2.5 pt-[max(0.6rem,env(safe-area-inset-top))] sm:px-4 sm:pt-3.5">
           <div className="pointer-events-auto">
             <TodoCloth todos={todos} />
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleTogglePause}
-              aria-label="Pause game"
-              title="Pause (Esc)"
-              className="felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
-            >
-              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Pause</span>
-            </button>
-
+          <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleToggleMapPeek}
               aria-pressed={mapPeek}
               aria-label={mapPeek ? 'Close tabletop overview' : 'Open tabletop overview'}
-              title="Tabletop Map Peek (Tab / Z)"
-              className={`felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8] ${
+              title="Map Peek (Tab / Z)"
+              className={`felt-card felt-stitch-border w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center active:scale-95 transition-transform shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8] ${
                 mapPeek
                   ? 'bg-[#d48b1f] text-[#fff8eb] border-[#fff0c8]/80'
                   : 'text-[#463120] hover:bg-[#faf3e4]'
               }`}
             >
               <MapIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{mapPeek ? 'Close Map' : 'Map'}</span>
-            </button>
-
-            {maxUnlockedLevel > 1 && (
-              <button
-                type="button"
-                onClick={handleCycleUnlockedLevel}
-                title="Switch unlocked level"
-                className="felt-card felt-stitch-border hidden sm:flex items-center min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
-              >
-                {currentMeta.short}
-                {hardMode ? ' · Hard' : ''}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleToggleMusic}
-              aria-label={musicOn ? 'Pause music' : 'Play music'}
-              title={musicOn ? 'Music On' : 'Music Off'}
-              className={`felt-card felt-stitch-border min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8] ${
-                musicOn && !muted ? 'text-[#463120] hover:bg-[#faf3e4]' : 'text-[#8c735a] opacity-75'
-              }`}
-            >
-              <Music className="w-4 h-4" />
             </button>
 
             <button
               type="button"
-              onClick={handleToggleMute}
-              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-              className="felt-card felt-stitch-border min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
+              onClick={handleTogglePause}
+              aria-label="Pause, audio, and menu"
+              title="Pause, Audio & Menu (Esc)"
+              className="felt-card felt-stitch-border w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
             >
-              {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetYard}
-              aria-label="Restart chapter"
-              className="felt-card felt-stitch-border min-w-[44px] min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-[#463120] hover:bg-[#faf3e4] active:scale-95 transition-transform whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f4ebd8]"
-            >
-              <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Reset</span>
+              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </header>
