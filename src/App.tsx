@@ -10,13 +10,18 @@ import type { SpeechOverlayHandle } from './components/SpeechOverlay';
 import { TodoCloth } from './components/TodoCloth';
 import { TouchControls } from './components/TouchControls';
 import {
+  buildCheckpointFromWorld,
   countFoundThistles,
   getRosetteForTime,
   isGoldenFleeceUnlocked,
+  loadCheckpoints,
+  loadLastLevel,
   loadProgress,
+  saveCheckpoints,
+  saveLastLevel,
   saveProgress,
 } from './game/gameProgress';
-import type { ProgressMap, RosetteTier } from './game/gameProgress';
+import type { CheckpointMap, ProgressMap, RosetteTier } from './game/gameProgress';
 import { createInitialTodos, createInitialWorld, stepWorld } from './game/simulation';
 import { createThreeDiorama } from './game/threeScene';
 import type { ThreeDioramaController } from './game/threeScene';
@@ -142,6 +147,9 @@ function readActiveSkin(starlightUnlocked: boolean, goldenUnlocked: boolean): Co
 
 export default function App() {
   const initialProgress = loadProgress();
+  const initialMaxUnlocked = readMaxUnlockedLevel();
+  const initialCheckpoints = loadCheckpoints();
+  const initialLevel = loadLastLevel(initialMaxUnlocked, initialCheckpoints);
   const initialSkinUnlocked = readBoolStorage(SKIN_UNLOCK_KEY);
   const initialGoldenUnlocked = isGoldenFleeceUnlocked(initialProgress);
   const initialHardUnlocked = readBoolStorage(HARD_UNLOCK_KEY);
@@ -150,7 +158,13 @@ export default function App() {
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<WorldState>(
-    createInitialWorld(false, 1, initialHardMode, initialSkin, initialProgress[1].thistleFound)
+    createInitialWorld(
+      false,
+      initialLevel,
+      initialHardMode,
+      initialSkin,
+      initialProgress[initialLevel].thistleFound
+    )
   );
   const dioramaRef = useRef<ThreeDioramaController | null>(null);
   const speechOverlayRef = useRef<SpeechOverlayHandle | null>(null);
@@ -170,20 +184,23 @@ export default function App() {
   const [started, setStarted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [mapPeek, setMapPeek] = useState(false);
-  const [level, setLevel] = useState<LevelId>(1);
-  const [maxUnlockedLevel, setMaxUnlockedLevel] = useState<LevelId>(readMaxUnlockedLevel);
+  const [level, setLevel] = useState<LevelId>(initialLevel);
+  const [maxUnlockedLevel, setMaxUnlockedLevel] = useState<LevelId>(initialMaxUnlocked);
   const [progress, setProgress] = useState<ProgressMap>(initialProgress);
+  const [checkpoints, setCheckpoints] = useState<CheckpointMap>(initialCheckpoints);
   const [skinUnlocked, setSkinUnlocked] = useState<boolean>(initialSkinUnlocked);
   const [cowSkin, setCowSkin] = useState<CowSkin>(initialSkin);
   const [hardUnlocked, setHardUnlocked] = useState<boolean>(initialHardUnlocked);
   const [hardMode, setHardMode] = useState<boolean>(initialHardMode);
 
   const progressRef = useRef<ProgressMap>(initialProgress);
+  const checkpointsRef = useRef<CheckpointMap>(initialCheckpoints);
   const cowSkinRef = useRef<CowSkin>(initialSkin);
   const hardModeRef = useRef<boolean>(initialHardMode);
   const skinUnlockedRef = useRef<boolean>(initialSkinUnlocked);
   const pausedRef = useRef<boolean>(false);
   const mapPeekToggleRef = useRef<boolean>(false);
+  const historyGuardRef = useRef<boolean>(false);
   const lastClearResultRef = useRef<{
     level: LevelId;
     rosette: RosetteTier;
@@ -195,7 +212,7 @@ export default function App() {
   const [musicOn, setMusicOn] = useState(true);
   const [cowmouflaged, setCowmouflaged] = useState(false);
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(true);
-  const [todos, setTodos] = useState<TodoProgress>(() => createInitialTodos(1));
+  const [todos, setTodos] = useState<TodoProgress>(() => createInitialTodos(initialLevel));
   const [victorySummary, setVictorySummary] = useState<VictorySummary | null>(null);
   const [levelBanner, setLevelBanner] = useState<string | null>(null);
   const [thistleToast, setThistleToast] = useState<string | null>(null);
@@ -205,6 +222,38 @@ export default function App() {
 
   const goldenUnlocked = isGoldenFleeceUnlocked(progress);
   const thistlesFoundCount = countFoundThistles(progress);
+
+  const persistCheckpoint = useCallback((world: WorldState) => {
+    const cp = buildCheckpointFromWorld(world);
+    if (!cp) return;
+    const nextMap: CheckpointMap = {
+      ...checkpointsRef.current,
+      [world.level]: cp,
+    };
+    checkpointsRef.current = nextMap;
+    setCheckpoints(nextMap);
+    saveCheckpoints(nextMap);
+    saveLastLevel(world.level);
+  }, []);
+
+  const clearCheckpoint = useCallback((lvl: LevelId) => {
+    if (!checkpointsRef.current[lvl]) return;
+    const nextMap: CheckpointMap = { ...checkpointsRef.current };
+    delete nextMap[lvl];
+    checkpointsRef.current = nextMap;
+    setCheckpoints(nextMap);
+    saveCheckpoints(nextMap);
+  }, []);
+
+  const ensureHistoryGuard = useCallback(() => {
+    if (historyGuardRef.current) return;
+    try {
+      window.history.pushState({ cowmouflageInGame: true }, '');
+      historyGuardRef.current = true;
+    } catch {
+      // ignore history errors in sandboxed frames
+    }
+  }, []);
 
   useEffect(() => {
     const check = () => {
@@ -355,8 +404,9 @@ export default function App() {
       } else {
         showThistleToast(`Secret Golden Thistle Found! (${total}/6)`);
       }
+      persistCheckpoint(worldRef.current);
     },
-    [showThistleToast]
+    [showThistleToast, persistCheckpoint]
   );
 
   const unlockUpTo = useCallback((target: LevelId) => {
@@ -433,7 +483,7 @@ export default function App() {
   );
 
   const switchLevel = useCallback(
-    (nextLevel: LevelId, playFanfare = false, autoStart = true) => {
+    (nextLevel: LevelId, playFanfare = false, autoStart = true, allowResume = false) => {
       soundEngine.unlock();
       if (playFanfare) {
         soundEngine.playVictoryFanfare();
@@ -443,49 +493,79 @@ export default function App() {
       clearLiveInputs();
       pausedRef.current = false;
       setPaused(false);
-      const fresh = createInitialWorld(
-        autoStart,
-        nextLevel,
-        hardModeRef.current,
-        cowSkinRef.current,
-        progressRef.current[nextLevel].thistleFound
-      );
-      worldRef.current = fresh;
-      dioramaRef.current?.rebuildForWorld(fresh);
+      saveLastLevel(nextLevel);
+
+      const savedCp = allowResume ? checkpointsRef.current[nextLevel] : undefined;
+      if (!allowResume) {
+        clearCheckpoint(nextLevel);
+      }
+
+      let nextWorld: WorldState;
+      let resumed = false;
+      if (savedCp && autoStart) {
+        nextWorld = JSON.parse(JSON.stringify(savedCp.world)) as WorldState;
+        nextWorld.started = true;
+        nextWorld.cowSkin = cowSkinRef.current;
+        if (progressRef.current[nextLevel].thistleFound) {
+          nextWorld.goldenThistle.collected = true;
+        }
+        hardModeRef.current = nextWorld.hardMode;
+        setHardMode(nextWorld.hardMode);
+        resumed = true;
+      } else {
+        nextWorld = createInitialWorld(
+          autoStart,
+          nextLevel,
+          hardModeRef.current,
+          cowSkinRef.current,
+          progressRef.current[nextLevel].thistleFound
+        );
+      }
+
+      worldRef.current = nextWorld;
+      dioramaRef.current?.rebuildForWorld(nextWorld);
       speechOverlayRef.current?.update([]);
       edgePointersRef.current?.update([]);
       setLevel(nextLevel);
       setStarted(autoStart);
-      setCowmouflaged(false);
+      setCowmouflaged(nextWorld.cow.cowmouflaged);
       setVictorySummary(null);
       setCaughtNotice(null);
-      setTodos(createInitialTodos(nextLevel));
+      setTodos(nextWorld.todos);
       if (autoStart) {
-        showTempBanner(
-          hardModeRef.current
-            ? `${LEVEL_META[nextLevel].banner} (Hard Mode)`
-            : LEVEL_META[nextLevel].banner
-        );
+        ensureHistoryGuard();
+        if (resumed && savedCp) {
+          showTempBanner(
+            `Resumed Chapter ${nextLevel} · ${savedCp.completedTasks}/${savedCp.totalTasks} tasks`
+          );
+        } else {
+          showTempBanner(
+            hardModeRef.current
+              ? `${LEVEL_META[nextLevel].banner} (Hard Mode)`
+              : LEVEL_META[nextLevel].banner
+          );
+        }
       }
     },
-    [showTempBanner, clearLiveInputs]
+    [showTempBanner, clearLiveInputs, clearCheckpoint, ensureHistoryGuard]
   );
 
   const unlockAndEnterNextLevel = useCallback(
     (nextLevel: LevelId) => {
       if (transitioningRef.current) return;
       transitioningRef.current = true;
+      clearCheckpoint(worldRef.current.level);
       unlockUpTo(nextLevel);
       setTransitionFade(true);
       window.setTimeout(() => {
-        switchLevel(nextLevel, true, true);
+        switchLevel(nextLevel, true, true, false);
         window.setTimeout(() => {
           setTransitionFade(false);
           transitioningRef.current = false;
         }, 180);
       }, 260);
     },
-    [unlockUpTo, switchLevel]
+    [unlockUpTo, switchLevel, clearCheckpoint]
   );
 
   const handleMenuSelectLevel = useCallback(
@@ -493,6 +573,7 @@ export default function App() {
       soundEngine.unlock();
       if (nextLevel > maxUnlockedLevel) return;
       if (worldRef.current.level === nextLevel) return;
+      saveLastLevel(nextLevel);
       const preview = createInitialWorld(
         false,
         nextLevel,
@@ -510,45 +591,92 @@ export default function App() {
     [maxUnlockedLevel]
   );
 
+  const startFromMenu = useCallback(
+    (freshStart: boolean) => {
+      soundEngine.unlock();
+      clearLiveInputs();
+      pausedRef.current = false;
+      setPaused(false);
+      const targetLevel: LevelId =
+        worldRef.current.level <= maxUnlockedLevel ? worldRef.current.level : 1;
+      saveLastLevel(targetLevel);
+
+      if (freshStart) {
+        clearCheckpoint(targetLevel);
+      }
+
+      const savedCp = !freshStart ? checkpointsRef.current[targetLevel] : undefined;
+      let nextWorld: WorldState;
+      let resumed = false;
+
+      if (savedCp) {
+        nextWorld = JSON.parse(JSON.stringify(savedCp.world)) as WorldState;
+        nextWorld.started = true;
+        nextWorld.cowSkin = cowSkinRef.current;
+        if (progressRef.current[targetLevel].thistleFound) {
+          nextWorld.goldenThistle.collected = true;
+        }
+        hardModeRef.current = nextWorld.hardMode;
+        setHardMode(nextWorld.hardMode);
+        resumed = true;
+      } else {
+        nextWorld = createInitialWorld(
+          true,
+          targetLevel,
+          hardModeRef.current,
+          cowSkinRef.current,
+          progressRef.current[targetLevel].thistleFound
+        );
+      }
+
+      worldRef.current = nextWorld;
+      dioramaRef.current?.rebuildForWorld(nextWorld);
+      speechOverlayRef.current?.update([]);
+      edgePointersRef.current?.update([]);
+      setLevel(targetLevel);
+      setStarted(true);
+      setCowmouflaged(nextWorld.cow.cowmouflaged);
+      setVictorySummary(null);
+      setCaughtNotice(null);
+      setTodos(nextWorld.todos);
+      ensureHistoryGuard();
+      soundEngine.playMoo(false);
+
+      if (resumed && savedCp) {
+        showTempBanner(
+          `Resumed Chapter ${targetLevel} · ${savedCp.completedTasks}/${savedCp.totalTasks} tasks`
+        );
+      } else {
+        showTempBanner(
+          hardModeRef.current
+            ? `${LEVEL_META[targetLevel].banner} (Hard Mode)`
+            : LEVEL_META[targetLevel].banner
+        );
+      }
+    },
+    [showTempBanner, maxUnlockedLevel, clearLiveInputs, clearCheckpoint, ensureHistoryGuard]
+  );
+
   const handlePlayFromMenu = useCallback(() => {
-    soundEngine.unlock();
-    clearLiveInputs();
-    pausedRef.current = false;
-    setPaused(false);
-    const targetLevel: LevelId =
-      worldRef.current.level <= maxUnlockedLevel ? worldRef.current.level : 1;
-    const fresh = createInitialWorld(
-      true,
-      targetLevel,
-      hardModeRef.current,
-      cowSkinRef.current,
-      progressRef.current[targetLevel].thistleFound
-    );
-    worldRef.current = fresh;
-    dioramaRef.current?.rebuildForWorld(fresh);
-    speechOverlayRef.current?.update([]);
-    edgePointersRef.current?.update([]);
-    setLevel(targetLevel);
-    setStarted(true);
-    setCowmouflaged(false);
-    setVictorySummary(null);
-    setCaughtNotice(null);
-    setTodos(createInitialTodos(targetLevel));
-    soundEngine.playMoo(false);
-    showTempBanner(
-      hardModeRef.current
-        ? `${LEVEL_META[targetLevel].banner} (Hard Mode)`
-        : LEVEL_META[targetLevel].banner
-    );
-  }, [showTempBanner, maxUnlockedLevel, clearLiveInputs]);
+    startFromMenu(false);
+  }, [startFromMenu]);
+
+  const handleRestartFromMenu = useCallback(() => {
+    startFromMenu(true);
+  }, [startFromMenu]);
 
   const handleReturnToMenu = useCallback(() => {
     soundEngine.unlock();
     soundEngine.playReset();
+    // Auto-save active mid-chapter progress before backing out to Main Menu!
+    if (worldRef.current.started) {
+      persistCheckpoint(worldRef.current);
+    }
     clearLiveInputs();
     pausedRef.current = false;
     setPaused(false);
     const lvl = worldRef.current.level;
+    saveLastLevel(lvl);
     const preview = createInitialWorld(
       false,
       lvl,
@@ -566,17 +694,18 @@ export default function App() {
     setCaughtNotice(null);
     setLevelBanner(null);
     setTodos(createInitialTodos(preview.level));
-  }, [clearLiveInputs]);
+  }, [clearLiveInputs, persistCheckpoint]);
 
   const handleTogglePause = useCallback(() => {
     if (!worldRef.current.started) return;
     const next = !pausedRef.current;
-    pausedRef.current = next;
-    setPaused(next);
     if (next) {
+      persistCheckpoint(worldRef.current);
       clearLiveInputs();
     }
-  }, [clearLiveInputs]);
+    pausedRef.current = next;
+    setPaused(next);
+  }, [clearLiveInputs, persistCheckpoint]);
 
   const handleToggleMapPeek = useCallback(() => {
     if (!worldRef.current.started || pausedRef.current) return;
@@ -607,14 +736,67 @@ export default function App() {
   }, []);
 
   const handleResetYard = useCallback(() => {
-    switchLevel(worldRef.current.level, false, true);
+    switchLevel(worldRef.current.level, false, true, false);
   }, [switchLevel]);
 
   const handleCycleUnlockedLevel = useCallback(() => {
     if (maxUnlockedLevel <= 1) return;
+    if (worldRef.current.started) {
+      persistCheckpoint(worldRef.current);
+    }
     const next = (((worldRef.current.level % maxUnlockedLevel) + 1) as LevelId);
-    switchLevel(next, false, true);
-  }, [switchLevel, maxUnlockedLevel]);
+    switchLevel(next, false, true, true);
+  }, [switchLevel, maxUnlockedLevel, persistCheckpoint]);
+
+  // Auto-save checkpoint on page hide / tab switch / close, plus gentle 5s periodic heartbeat
+  useEffect(() => {
+    const flushSave = () => {
+      if (worldRef.current.started) {
+        persistCheckpoint(worldRef.current);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushSave();
+      }
+    };
+    window.addEventListener('pagehide', flushSave);
+    window.addEventListener('beforeunload', flushSave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intervalId = window.setInterval(() => {
+      if (worldRef.current.started && !pausedRef.current) {
+        persistCheckpoint(worldRef.current);
+      }
+    }, 5000);
+
+    return () => {
+      window.removeEventListener('pagehide', flushSave);
+      window.removeEventListener('beforeunload', flushSave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, [persistCheckpoint]);
+
+  // Intercept browser / mobile hardware Back button so players pause & save instead of losing their run
+  useEffect(() => {
+    const onPopState = () => {
+      historyGuardRef.current = false;
+      if (!worldRef.current.started) return;
+
+      persistCheckpoint(worldRef.current);
+      if (!pausedRef.current) {
+        clearLiveInputs();
+        pausedRef.current = true;
+        setPaused(true);
+        ensureHistoryGuard();
+      } else {
+        handleReturnToMenu();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [persistCheckpoint, clearLiveInputs, ensureHistoryGuard, handleReturnToMenu]);
 
   const handleToggleMute = useCallback(() => {
     const nextMuted = soundEngine.toggleMute();
@@ -767,11 +949,16 @@ export default function App() {
           mapPeekToggleRef.current || keys.has('Tab') || keys.has('KeyZ');
 
         stepWorld(worldRef.current, inputRef.current, dt, {
-          onTodosChange: (next) => setTodos(next),
+          onTodosChange: (next) => {
+            setTodos(next);
+            persistCheckpoint(worldRef.current);
+          },
           onChapterCleared: (secs, completedLevel, caughtCount) => {
+            clearCheckpoint(completedLevel);
             recordChapterClear(secs, completedLevel, caughtCount);
           },
           onVictory: (secs, completedLevel, caughtCount) => {
+            clearCheckpoint(completedLevel);
             const clearInfo =
               lastClearResultRef.current && lastClearResultRef.current.level === completedLevel
                 ? lastClearResultRef.current
@@ -799,12 +986,15 @@ export default function App() {
           onEnterNextLevel: (nextLvl) => unlockAndEnterNextLevel(nextLvl),
           onTransitionStart: (mode) => {
             if (mode === 'castle_to_airship') {
+              clearCheckpoint(4);
               unlockUpTo(5);
               showTempBanner('Hoisting up to the Grand Tartan Airship!');
             } else if (mode === 'airship_takeoff') {
+              clearCheckpoint(5);
               unlockUpTo(6);
               showTempBanner('Cleared for Takeoff! Flying into the Sky Highlands!');
             } else if (mode === 'moon_leap') {
+              clearCheckpoint(6);
               showTempBanner('The Cow Jumped Over the Moon!');
             }
           },
@@ -849,6 +1039,8 @@ export default function App() {
     handleThistleCollected,
     showCaughtNotice,
     showTempBanner,
+    persistCheckpoint,
+    clearCheckpoint,
   ]);
 
   const nextLevelId = level < 6 ? ((level + 1) as LevelId) : null;
@@ -1113,6 +1305,7 @@ export default function App() {
           skinUnlocked={skinUnlocked}
           goldenUnlocked={goldenUnlocked}
           progress={progress}
+          checkpoints={checkpoints}
           hardMode={hardMode}
           hardUnlocked={hardUnlocked}
           musicOn={musicOn}
@@ -1120,6 +1313,7 @@ export default function App() {
           isTouchOrCompact={isTouchOrCompact}
           onSelectLevel={handleMenuSelectLevel}
           onPlay={handlePlayFromMenu}
+          onRestartChapter={handleRestartFromMenu}
           onPreviewMoo={triggerPreviewMoo}
           onSelectSkin={handleSelectSkin}
           onSelectHardMode={handleSelectHardMode}

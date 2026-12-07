@@ -1,10 +1,10 @@
-import { Award, Crown, Flame, Lock, Music, Play, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Award, Crown, Flame, Lock, Music, Play, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   countFoundThistles,
   getBestChapterRosette,
   getRosetteForTime,
 } from '../game/gameProgress';
-import type { ProgressMap, RosetteTier } from '../game/gameProgress';
+import type { CheckpointMap, ProgressMap, RosetteTier } from '../game/gameProgress';
 import type { CowSkin, LevelId } from '../game/types';
 
 export interface ChapterDescriptor {
@@ -240,6 +240,7 @@ interface MainMenuProps {
   skinUnlocked: boolean;
   goldenUnlocked: boolean;
   progress: ProgressMap;
+  checkpoints: CheckpointMap;
   hardMode: boolean;
   hardUnlocked: boolean;
   musicOn: boolean;
@@ -247,6 +248,7 @@ interface MainMenuProps {
   isTouchOrCompact: boolean;
   onSelectLevel: (level: LevelId) => void;
   onPlay: () => void;
+  onRestartChapter: () => void;
   onPreviewMoo: () => void;
   onSelectSkin: (skin: CowSkin) => void;
   onSelectHardMode: (hard: boolean) => void;
@@ -261,6 +263,7 @@ export function MainMenu({
   skinUnlocked,
   goldenUnlocked,
   progress,
+  checkpoints,
   hardMode,
   hardUnlocked,
   musicOn,
@@ -268,6 +271,7 @@ export function MainMenu({
   isTouchOrCompact,
   onSelectLevel,
   onPlay,
+  onRestartChapter,
   onPreviewMoo,
   onSelectSkin,
   onSelectHardMode,
@@ -278,6 +282,7 @@ export function MainMenu({
   const nextLocked = CHAPTERS.find((c) => c.id === maxUnlockedLevel + 1) ?? null;
   const useStarlightStyle = cowSkin === 'starlight' || selectedLevel === 6;
   const activeRecord = progress[activeChapter.id];
+  const activeCheckpoint = checkpoints[activeChapter.id] ?? null;
   const activeModeBest = hardMode ? activeRecord.bestTimeHard : activeRecord.bestTimeNormal;
   const activeRosette = getRosetteForTime(activeChapter.id, activeModeBest);
   const foundThistlesCount = countFoundThistles(progress);
@@ -411,12 +416,21 @@ export function MainMenu({
             </div>
           )}
 
-          {/* Primary Play Action + Interactive Preview Moo */}
+          {/* Saved Mid-Chapter Checkpoint Notice */}
+          {activeCheckpoint && (
+            <p className="mt-2 text-[11.5px] font-bold text-[#9a5710] tabular-nums">
+              Checkpoint saved · {activeCheckpoint.completedTasks}/{activeCheckpoint.totalTasks}{' '}
+              tasks · {activeCheckpoint.elapsedPlayTime.toFixed(1)}s
+              {activeCheckpoint.hardMode ? ' · Hard' : ''}
+            </p>
+          )}
+
+          {/* Primary Play / Continue Action + Optional Restart + Preview Moo */}
           <div className="mt-4 flex items-center gap-2">
             <button
               type="button"
               onClick={onPlay}
-              className={`flex-1 min-h-[48px] sm:min-h-[52px] rounded-xl px-5 py-2.5 font-storybook font-bold text-base sm:text-lg tracking-wide flex items-center justify-center gap-2 whitespace-nowrap menu-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
+              className={`flex-1 min-h-[48px] sm:min-h-[52px] rounded-xl px-4 sm:px-5 py-2.5 font-storybook font-bold text-base sm:text-lg tracking-wide flex items-center justify-center gap-2 whitespace-nowrap menu-lift focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515] ${
                 useStarlightStyle
                   ? 'felt-button-starlight text-[#ffe699]'
                   : 'felt-button-amber text-[#fff8eb]'
@@ -424,16 +438,30 @@ export function MainMenu({
             >
               <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
               <span>
-                Play Chapter {activeChapter.id}
-                {hardMode ? ' · Hard' : ''}
+                {activeCheckpoint
+                  ? `Continue Ch. ${activeChapter.id}${activeCheckpoint.hardMode ? ' · Hard' : ''}`
+                  : `Play Chapter ${activeChapter.id}${hardMode ? ' · Hard' : ''}`}
               </span>
             </button>
+
+            {activeCheckpoint && (
+              <button
+                type="button"
+                onClick={onRestartChapter}
+                title="Start this chapter fresh from the beginning"
+                aria-label="Restart chapter from beginning"
+                className="min-h-[48px] sm:min-h-[52px] min-w-[46px] px-3 py-2 rounded-xl border-2 border-dashed border-[#8c6b47]/45 bg-[#ebe0c8]/80 hover:bg-[#fbf4e6] text-xs font-bold text-[#4a321f] active:scale-95 menu-lift flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Fresh</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={onPreviewMoo}
               title="Make Angus moo in the diorama"
-              className="min-h-[48px] sm:min-h-[52px] px-3.5 py-2 rounded-xl border-2 border-dashed border-[#8c6b47]/45 bg-[#ebe0c8]/80 hover:bg-[#fbf4e6] text-xs sm:text-sm font-bold text-[#4a321f] active:scale-95 menu-lift whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
+              className="min-h-[48px] sm:min-h-[52px] px-3 sm:px-3.5 py-2 rounded-xl border-2 border-dashed border-[#8c6b47]/45 bg-[#ebe0c8]/80 hover:bg-[#fbf4e6] text-xs sm:text-sm font-bold text-[#4a321f] active:scale-95 menu-lift whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
             >
               Moo!
             </button>
@@ -592,6 +620,7 @@ export function MainMenu({
                 const unlocked = chap.id <= maxUnlockedLevel;
                 const active = chap.id === selectedLevel;
                 const rec = progress[chap.id];
+                const cp = checkpoints[chap.id] ?? null;
                 const rosette = getBestChapterRosette(chap.id, rec);
                 const bestSec = hardMode ? rec.bestTimeHard : rec.bestTimeNormal;
                 return (
@@ -635,6 +664,16 @@ export function MainMenu({
                         <Lock className="w-3 h-3 shrink-0 opacity-80" aria-hidden="true" />
                       ) : (
                         <span className="inline-flex items-center gap-1 min-w-0">
+                          {cp && (
+                            <span
+                              title={`Checkpoint saved (${cp.completedTasks}/${cp.totalTasks})`}
+                              className={`text-[10px] font-bold tabular-nums shrink-0 ${
+                                active ? 'text-[#a35b12]' : 'text-[#ffd47a]'
+                              }`}
+                            >
+                              {cp.completedTasks}/{cp.totalTasks}
+                            </span>
+                          )}
                           {rec.thistleFound && (
                             <span
                               title="Golden Thistle found"
@@ -643,7 +682,7 @@ export function MainMenu({
                           )}
                           {rosette !== 'none' ? (
                             <RosetteRibbonSvg tier={rosette} className="w-3.5 h-4" />
-                          ) : (
+                          ) : !cp ? (
                             <span
                               className={`hidden sm:inline text-[10.5px] font-medium truncate ${
                                 active ? 'text-[#7b5d42]' : 'text-[#cdbba0]'
@@ -651,7 +690,7 @@ export function MainMenu({
                             >
                               {chap.setting}
                             </span>
-                          )}
+                          ) : null}
                         </span>
                       )}
                     </div>

@@ -57,6 +57,9 @@ export function PauseModal({
         >
           Paused · {chapter.shortName}
         </h2>
+        <p className="mt-1 text-xs font-medium text-[#6f533a]">
+          Your checkpoint is auto-saved — backing out won&apos;t lose your progress.
+        </p>
 
         {/* Primary Resume + Restart/Menu Actions */}
         <div className="mt-4 flex flex-col gap-2.5">
@@ -85,7 +88,7 @@ export function PauseModal({
               className="min-h-[44px] rounded-xl border-2 border-dashed border-[#8c6b47]/45 bg-[#ebe0c8]/85 hover:bg-[#fbf4e6] px-3 py-2 text-xs sm:text-sm font-bold text-[#463120] flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b2515]"
             >
               <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Main Menu</span>
+              <span>Save &amp; Menu</span>
             </button>
           </div>
         </div>
